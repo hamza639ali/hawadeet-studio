@@ -33,7 +33,9 @@ http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://localhost'); const parts = u.pathname.split('/').filter(Boolean);
     if (req.method === 'GET' && (u.pathname === '/' || u.pathname === '/index.html')) return send(res, 200, fs.readFileSync(UI), 'text/html; charset=utf-8');
-    if (parts[0] === 'files' && safeId(parts[1]) && parts[2] && !parts[2].includes('..')) return serveFile(req, res, path.join(P.dir(parts[1]), path.basename(parts[2])));
+    if (parts[0] === 'files' && safeId(parts[1]) && parts[2] && !parts[2].includes('..')) { const f = path.join(P.dir(parts[1]), path.basename(parts[2]));
+      if (!fs.existsSync(f) && P.STORE.enabled()) await P.STORE.fetchFile(parts[1], path.basename(parts[2]), f);
+      return serveFile(req, res, f); }
     if (parts[0] !== 'api') return send(res, 404, { error: 'مش موجود' });
     if (parts[1] === 'settings') {
       if (req.method === 'GET') { const s = P.getSettings(); return send(res, 200, { ...s, groqKey: s.groqKey ? '••••' + s.groqKey.slice(-4) : '', geminiKey: s.geminiKey ? '••••' + s.geminiKey.slice(-4) : '', openrouterKey: s.openrouterKey ? '••••' + s.openrouterKey.slice(-4) : '', hasGroq: !!s.groqKey, hasGemini: !!s.geminiKey, hasOpenrouter: !!s.openrouterKey }); }
@@ -74,6 +76,7 @@ http.createServer(async (req, res) => {
     send(res, 404, { error: 'مش موجود' });
   } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
 }).listen(PORT, () => {
+  P.STORE.restore(P.EPS);
   console.log('\n  حواديت 3D شغال ✔');
   console.log(`  افتح المتصفح على:  http://localhost:${PORT}`);
   const S = P.getSettings(); console.log(`  مفتاح Gemini: ${S.geminiKey ? 'موجود' : 'مش موجود'} · مفتاح Groq: ${S.groqKey ? 'موجود' : 'مش موجود'}\n`);

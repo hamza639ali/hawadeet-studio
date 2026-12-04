@@ -1,9 +1,6 @@
 name: استوديو حواديت 3D
 
 on:
-  push:
-    branches: [main]
-    paths: ['inbox/**']
   workflow_dispatch:
     inputs:
       episode:
