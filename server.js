@@ -37,7 +37,7 @@ http.createServer(async (req, res) => {
     if (parts[0] !== 'api') return send(res, 404, { error: 'مش موجود' });
     if (parts[1] === 'settings') {
       if (req.method === 'GET') { const s = P.getSettings(); return send(res, 200, { ...s, groqKey: s.groqKey ? '••••' + s.groqKey.slice(-4) : '', geminiKey: s.geminiKey ? '••••' + s.geminiKey.slice(-4) : '', hasGroq: !!s.groqKey, hasGemini: !!s.geminiKey }); }
-      const b = await body(req); ['groqKey', 'geminiKey'].forEach(k => { if (typeof b[k] === 'string' && b[k].startsWith('••••')) delete b[k]; });
+      const b = await body(req); ['groqKey', 'geminiKey'].forEach(k => { if (typeof b[k] !== 'string' || !b[k].trim() || b[k].startsWith('••••')) delete b[k]; else b[k] = b[k].trim(); });
       ['fps', 'workers', 'shortMin', 'shortMax'].forEach(k => { if (b[k] !== undefined) b[k] = +b[k]; });
       P.saveSettings(b); return send(res, 200, { ok: true });
     }
@@ -65,5 +65,6 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
 }).listen(PORT, () => {
   console.log('\n  حواديت 3D شغال ✔');
-  console.log(`  افتح المتصفح على:  http://localhost:${PORT}\n`);
+  console.log(`  افتح المتصفح على:  http://localhost:${PORT}`);
+  const S = P.getSettings(); console.log(`  مفتاح Gemini: ${S.geminiKey ? 'موجود' : 'مش موجود'} · مفتاح Groq: ${S.groqKey ? 'موجود' : 'مش موجود'}\n`);
 });
