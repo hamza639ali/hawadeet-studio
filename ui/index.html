@@ -179,7 +179,7 @@ async function viewSettings() {
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ الإعدادات</button><button class="btn ghost" id="test">جرّب المفاتيح</button><span id="saved" style="color:var(--green)"></span></div><div id="testOut"></div>`;
   const collect = () => { const b = {}; ['groqKey', 'geminiKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); if (!b.groqKey) delete b.groqKey; if (!b.geminiKey) delete b.geminiKey; return b; };
   $('#test').onclick = async () => { $('#testOut').innerHTML = '<div class="note">بيحفظ وبيجرّب... (ممكن ياخد 20 ثانية)</div>'; try { await api('/settings', { method: 'POST', body: collect() }); const r = await api('/test-keys', { method: 'POST', body: {} });
-    $('#testOut').innerHTML = `<div class="card col"><div><b>Gemini:</b> ${esc(r.gemini)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.geminiLog ? `<div class="log">${esc(r.geminiLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    $('#testOut').innerHTML = `<div class="card col"><div style="font-size:17px"><b>المخرج اللي هيشتغل: ${esc(r.director)}</b></div><div><b>Gemini:</b> ${esc(r.gemini)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.geminiLog ? `<div class="log">${esc(r.geminiLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
   $('#save').onclick = async () => { await api('/settings', { method: 'POST', body: collect() }); $('#saved').textContent = 'اتحفظ ✓'; viewSettings(); };
 }
 

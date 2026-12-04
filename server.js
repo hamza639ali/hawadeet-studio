@@ -44,7 +44,8 @@ http.createServer(async (req, res) => {
     if (parts[1] === 'test-keys') {
       const S = P.getSettings(); const out = {};
       if (S.geminiKey) { try { const D = require('./lib/director'); const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings: { geminiKey: S.geminiKey, geminiModel: S.geminiModel }, log: m => (out.geminiLog = (out.geminiLog || []).concat(m)) }); out.gemini = r.by === 'Gemini' ? 'شغال ✓' : 'مش شغال ✗'; } catch (e) { out.gemini = 'مش شغال ✗ ' + e.message; } } else out.gemini = 'مفيش مفتاح';
-      if (S.groqKey) { try { const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + S.groqKey } }); out.groq = r.ok ? 'شغال ✓' : 'مش شغال ✗ (' + r.status + ')'; } catch (e) { out.groq = 'مش شغال ✗ ' + e.message; } } else out.groq = 'مفيش مفتاح';
+      if (S.groqKey) { try { const D = require('./lib/director'); const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings: { groqKey: S.groqKey, groqModel: S.groqModel }, log: m => (out.groqLog = (out.groqLog || []).concat(m)) }); out.groq = r.by === 'Groq' ? 'شغال ✓ (تفريغ الصوت + مخرج)' : 'مش شغال ✗'; } catch (e) { out.groq = 'مش شغال ✗ ' + e.message; } } else out.groq = 'مفيش مفتاح';
+      out.director = out.gemini && out.gemini.startsWith('شغال') ? 'Gemini' : (out.groq && out.groq.startsWith('شغال') ? 'Groq' : 'المخرج المدمج');
       return send(res, 200, out);
     }
     if (parts[1] === 'episodes') {
