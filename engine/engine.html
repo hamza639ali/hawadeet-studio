@@ -7,7 +7,7 @@ const Q=new URLSearchParams(location.search);
 const W=+(Q.get('w')||1920),H=+(Q.get('h')||1080),VERT=H>W;
 const out=document.getElementById('c');out.width=W;out.height=H;const X2=out.getContext('2d');
 const glc=document.createElement('canvas');glc.width=W;glc.height=H;
-const gl=glc.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:false});
+const gl=glc.getContext('webgl2',{antialias:false,preserveDrawingBuffer:true,alpha:true,premultipliedAlpha:false});
 const PI=Math.PI,TAU=2*PI;
 // ---------- utils ----------
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,prog=(t,s,d)=>clamp((t-s)/d);
@@ -53,7 +53,7 @@ in vec3 vW;in vec3 vN;in vec4 vL;in vec2 vT;
 uniform vec3 uCol,uLDir,uLCol,uSky,uGnd,uCam,uFog;uniform float uSpec,uUnlit,uUseTex,uFogD,uAlpha;
 uniform sampler2DShadow uSM;uniform sampler2D uTex;out vec4 o;
 float shad(){vec3 p=vL.xyz/vL.w*.5+.5;if(p.z>1.||p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;float s=0.;vec2 ts=vec2(1./2048.);
- for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)s+=texture(uSM,vec3(p.xy+vec2(i,j)*ts*1.2,p.z-.0012));return s/25.;}
+ for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(uSM,vec3(p.xy+(vec2(i,j)-.5)*ts*1.5,p.z-.0012));return s/4.;}
 void main(){vec3 alb=uCol;if(uUseTex>.5){vec4 t=texture(uTex,vT);alb=pow(t.rgb,vec3(2.2));}
  if(uUnlit>.5){o=vec4(pow(alb,vec3(1./2.2)),uAlpha);return;}
  vec3 N=normalize(vN);vec3 L=normalize(-uLDir);vec3 V=normalize(uCam-vW);
