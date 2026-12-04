@@ -10,7 +10,7 @@ function config() {
     geminiKey: process.env.GEMINI_API_KEY || '',
     groqKey: process.env.GROQ_API_KEY || '',
     openrouterKey: process.env.OPENROUTER_API_KEY || '',
-    githubToken: process.env.GITHUB_TOKEN || ''
+    githubToken: ''
   };
 }
 function dims(cfg, fmt) { const big = cfg.quality === '720' ? [1280, 720] : [1920, 1080]; return fmt === 'v' ? [big[1], big[0]] : big; }

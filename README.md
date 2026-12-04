@@ -14,18 +14,22 @@
 2. دوس **Get API key** ثم **Create API key**.
 3. انسخ المفتاح، هيبدأ بـ `AIza...`.
 
-### 2. مفتاح Groq (تفريغ الصوت بتوقيت كل كلمة، ومخرج احتياطي)
-1. ادخل على **https://console.groq.com** واعمل حساب. مش محتاج فيزا.
-2. من **API Keys** دوس **Create API Key**.
-3. انسخ المفتاح، هيبدأ بـ `gsk_...`.
+### 2. مفتاح OpenRouter (المخرج على GitHub)
+1. ادخل على **https://openrouter.ai** وسجّل بحساب Google.
+2. من **Keys** دوس **Create Key**، وانسخه. هيبدأ بـ `sk-or-...`.
 
-### 3. حط المفاتيح في GitHub (Secrets)
+### 3. مفتاح Groq (اختياري — تفريغ الصوت بتوقيت كل كلمة)
+لو مش موجود، Whisper بيفرّغ الصوت على السيرفر نفسه.
+
+### 4. حط المفاتيح في GitHub (Secrets)
 في المستودع ده:
 1. ادخل على **Settings**، وبعدين **Secrets and variables**، وبعدين **Actions**.
 2. دوس **New repository secret**:
-   - الاسم `GEMINI_API_KEY`، والقيمة مفتاح Gemini.
+   - الاسم `GEMINI_API_KEY`، والقيمة مفتاح Gemini (اختياري، لو متاح في بلدك).
 3. دوس **New repository secret** تاني:
-   - الاسم `GROQ_API_KEY`، والقيمة مفتاح Groq.
+   - الاسم `GROQ_API_KEY`، والقيمة مفتاح Groq (اختياري).
+4. وواحد كمان:
+   - الاسم `OPENROUTER_API_KEY`، والقيمة مفتاح OpenRouter.
 
 المفاتيح دي بتتحفظ مشفّرة، ومحدش يقدر يشوفها ولا حتى إنت بعد ما تحفظها. **ماتبعتهاش لحد في شات أو رسالة.**
 

@@ -7,7 +7,7 @@
   "capColor": "#FFC21A",
   "geminiModel": "auto",
   "groqModel": "openai/gpt-oss-120b",
-  "githubModel": "openai/gpt-4.1-mini",
   "whisperModel": "small",
-  "framesPerJob": 540
+  "framesPerJob": 2700,
+  "openrouterModel": "openrouter/free"
 }
