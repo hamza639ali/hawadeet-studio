@@ -50,7 +50,7 @@ void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=uN*aN;vL=uLVP*w;vT=aT;gl_Position=
 const FS=`#version 300 es
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW;in vec3 vN;in vec4 vL;in vec2 vT;
-uniform vec3 uCol,uLDir,uLCol,uSky,uGnd,uCam,uFog;uniform float uSpec,uUnlit,uUseTex,uFogD,uAlpha;
+uniform vec3 uCol,uLDir,uLCol,uSky,uGnd,uCam,uFog;uniform float uSpec,uUnlit,uUseTex,uFogD,uAlpha,uToon;
 uniform sampler2DShadow uSM;uniform sampler2D uTex;out vec4 o;
 float shad(){vec3 p=vL.xyz/vL.w*.5+.5;if(p.z>1.||p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;float s=0.;vec2 ts=vec2(1./2048.);
  for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(uSM,vec3(p.xy+(vec2(i,j)-.5)*ts*1.5,p.z-.0012));return s/4.;}
@@ -59,12 +59,23 @@ void main(){vec3 alb=uCol;if(uUseTex>.5){vec4 t=texture(uTex,vT);alb=pow(t.rgb,v
  vec3 N=normalize(vN);vec3 L=normalize(-uLDir);vec3 V=normalize(uCam-vW);
  float d=max(dot(N,L),0.);float sh=shad();vec3 amb=mix(uGnd,uSky,N.y*.5+.5);
  vec3 Hh=normalize(L+V);float sp=pow(max(dot(N,Hh),0.),56.)*uSpec;float rim=pow(1.-max(dot(N,V),0.),3.)*.22;
- vec3 c=alb*(amb+uLCol*d*sh)+uLCol*sp*sh+uSky*rim*alb*1.5;
+ vec3 c;
+ if(uToon>.5){float lit=d*sh;float band=smoothstep(.08,.14,lit)*.55+smoothstep(.5,.56,lit)*.45;
+  vec3 a2=mix(uGnd,uSky,.65)*1.1;c=alb*(a2*.85+uLCol*.55*band)+uLCol*smoothstep(.6,.65,sp)*.25*sh;
+  float g=dot(c,vec3(.299,.587,.114));c=mix(vec3(g),c,1.25);}
+ else c=alb*(amb+uLCol*d*sh)+uLCol*sp*sh+uSky*rim*alb*1.5;
  if(uFogD>0.){float fd=length(uCam-vW);float f=1.-exp(-max(fd-uFogD,0.)*.04);c=mix(c,uFog,clamp(f,0.,.85));}
  c=c/(1.+c*.18);o=vec4(pow(c,vec3(1./2.2)),uAlpha);}`;
 const FSD=`#version 300 es
 precision highp float;out vec4 o;void main(){o=vec4(1.);}`;
-const PR=program(VS,FS),PD=program(VS,FSD);
+const VSO=`#version 300 es
+layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;
+uniform mat4 uM,uVP;uniform mat3 uN;uniform vec3 uCam;uniform float uW;out vec3 vN;out vec3 vW;
+void main(){vec4 w=uM*vec4(aP,1.);vec3 n=normalize(uN*aN);float dist=length(uCam-w.xyz);w.xyz+=n*uW*dist;vN=n;vW=w.xyz;gl_Position=uVP*w;}`;
+const FSO=`#version 300 es
+precision highp float;in vec3 vN;in vec3 vW;uniform vec3 uCam;uniform vec3 uInk;out vec4 o;
+void main(){if(dot(normalize(vN),normalize(uCam-vW))>0.)discard;o=vec4(uInk,1.);}`;
+const PR=program(VS,FS),PD=program(VS,FSD),PO=program(VSO,FSO);
 const SMS=2048;const smTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,smTex);
 gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,SMS,SMS,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -108,7 +119,7 @@ let DL=[],OV=[],MST=[M4.id()],CAM,LIGHT,BG,BG2D=null,VP,EYE;
 const cur=()=>MST[MST.length-1];
 function push(m){MST.push(m?M4.mul(cur(),m):cur().slice());}function pop2(){MST.pop();}
 const xf=p=>apply(cur(),p);
-function draw(m,local,col,o={}){DL.push({m,M:M4.mul(cur(),local),col:lin(col),spec:o.spec??.25,unlit:o.unlit?1:0,tex:o.tex||null,cast:o.cast!==false});}
+function draw(m,local,col,o={}){DL.push({m,M:M4.mul(cur(),local),col:lin(col),spec:o.spec??.25,unlit:o.unlit?1:0,tex:o.tex||null,cast:o.cast!==false,outline:o.outline,ow:o.ow});}
 function sphere(p,r,col,o={}){const s=o.s||[1,1,1];draw(MS.sphere,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(r*s[0],r*s[1],r*s[2]))),col,o);}
 function box(p,sz,col,o={}){if(o.r)draw(rbox(sz,o.r),M4.mul(M4.T(...p),o.rot||M4.id()),col,o);else draw(MS.box,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(...sz))),col,o);}
 function cyl(p,r,h,col,o={}){draw(MS.cyl,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(r,h,r))),col,o);}
@@ -131,12 +142,16 @@ function renderGL(){
  if(BG){const b=BG;gl.clearColor(b[0],b[1],b[2],1);}else gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.useProgram(PR.p);const u=PR.u;gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uLVP,false,LVP);
  gl.uniform3fv(u.uLDir,dir);gl.uniform3fv(u.uLCol,L.col);gl.uniform3fv(u.uSky,L.sky);gl.uniform3fv(u.uGnd,L.gnd);gl.uniform3fv(u.uCam,EYE);
- gl.uniform3fv(u.uFog,L.fog||[1,1,1]);gl.uniform1f(u.uFogD,L.fogD||0);gl.uniform1f(u.uAlpha,1);
+ gl.uniform3fv(u.uFog,L.fog||[1,1,1]);gl.uniform1f(u.uFogD,L.fogD||0);gl.uniform1f(u.uAlpha,1);gl.uniform1f(u.uToon,TOON?1:0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,smTex);gl.uniform1i(u.uSM,0);gl.uniform1i(u.uTex,1);
  for(const o of DL){gl.uniformMatrix4fv(u.uM,false,o.M);gl.uniformMatrix3fv(u.uN,false,nmat(o.M));gl.uniform3fv(u.uCol,o.col);gl.uniform1f(u.uSpec,o.spec);gl.uniform1f(u.uUnlit,o.unlit);
   if(o.tex){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,o.tex);gl.uniform1f(u.uUseTex,1);}else gl.uniform1f(u.uUseTex,0);
   gl.bindVertexArray(o.m.v);gl.drawElements(gl.TRIANGLES,o.m.n,gl.UNSIGNED_INT,0);}
+ if(TOON){gl.useProgram(PO.p);gl.uniformMatrix4fv(PO.u.uVP,false,VP);gl.uniform3fv(PO.u.uCam,EYE);gl.uniform3fv(PO.u.uInk,[.07,.06,.07]);
+  for(const o of DL){if(o.unlit||o.m===MS.box||o.m===MS.quad||o.outline===false)continue;gl.uniformMatrix4fv(PO.u.uM,false,o.M);gl.uniformMatrix3fv(PO.u.uN,false,nmat(o.M));
+   gl.uniform1f(PO.u.uW,o.ow||.0026);gl.bindVertexArray(o.m.v);gl.drawElements(gl.TRIANGLES,o.m.n,gl.UNSIGNED_INT,0);}}
 }
+let TOON=true;
 // ---------- palette ----------
 const C={ink:'#202024',red:'#FF4D4D',yel:'#FFC21A',blue:'#4D7CFF',green:'#3CC07A',white:'#FFFFFF',wood:'#B9895A',bg:'#F3EFE6'};
 const SPK={spec:.45};
@@ -444,6 +459,134 @@ function placeSet(name, s) {
   return { spots: inf.spots || { center: [0, g, .6], left: [-1.3, g, .7], right: [1.3, g, .6] }, seat: inf.seat || [0, g, -.1], seatDy: inf.seatDy ?? -.36, seatYaw: inf.seatYaw || 0, stool: !inf.seat, ground: g };
 }
 
+// ================= TOON STYLE: clothed big-head characters, comic sets =================
+const OUTFITS = {
+  karim: { shirt: '#7FB8F0', pants: '#2E3A59', tie: '#E74C3C', hair: 'tuft', hairCol: '#6B3E26' },
+  sara: { shirt: '#FF7AA8', pants: '#FF7AA8', skirt: true, hair: 'bun', hairCol: '#4A2C1A', shoes: '#8E2B4F' },
+  boss: { shirt: '#7A4B2A', pants: '#5C3820', tie: '#C0392B', mustache: '#3A2A20', glasses: true, hair: 'side', hairCol: '#9AA0A6' },
+  kid: { shirt: '#3CC07A', pants: '#4D7CFF', hair: 'capb', hairCol: '#FFC21A', s: .78 },
+  friend: { shirt: '#FFC21A', pants: '#3A4A6B', hair: 'tuft', hairCol: '#2B1B12' },
+  police: { shirt: '#2C3E70', pants: '#22304F', tie: '#1B2540', hair: 'police', hairCol: '#2C3E70', badge: true, mustache: '#2B1B12' },
+  prisoner: { shirt: '#F28C28', pants: '#F28C28', hair: 'tuft', hairCol: '#6B3E26', band: '#FFFFFF' },
+  elder: { shirt: '#EFE6D2', pants: '#EFE6D2', robe: true, hair: 'turban', hairCol: '#FFFFFF', beard: '#F2F2F2' },
+  villager: { shirt: '#B98B5E', pants: '#B98B5E', robe: true, hair: 'turban', hairCol: '#E3D3AE', beard: '#3A2A20' },
+  woman: { shirt: '#6C5B7B', pants: '#6C5B7B', robe: true, hair: 'hijab', hairCol: '#4A3B5A' }
+};
+function toonChar(P) {
+  const out = OUTFITS[P.who] || OUTFITS.karim;
+  const s = (P.s || 1) * .9, side = P.mode === 'side', INK = '#1d1d1f';
+  const TH = .42 * s, SH = .38 * s, B = .62 * s, UA = .33 * s, FA = .3 * s, R = .36 * s, Wd = .12 * s;
+  const lean = P.lean || 0, hip = [0, TH + SH + (P.dy || 0), 0];
+  const neck = [0, hip[1] + Math.cos(lean) * B, hip[2] + Math.sin(lean) * B];
+  const ht = lean + (P.tilt || 0), U = [0, Math.cos(ht), Math.sin(ht)], F = [0, -Math.sin(ht), Math.cos(ht)], Xa = [1, 0, 0];
+  const hc = add(neck, sc(U, R * .92)), sh = l3(hip, neck, .9);
+  const limb = (b0, a, l1, l2, g) => { const b = b0.slice(); let d1, d2;
+    if (side) { b[0] += g * Wd * .9; d1 = [0, -Math.cos(a[0]), Math.sin(a[0])]; d2 = [0, -Math.cos(a[0] + a[1]), Math.sin(a[0] + a[1])]; }
+    else { b[0] += g * Wd * 1.25; d1 = norm([g * Math.sin(a[0]), -Math.cos(a[0]), a[2] || 0]); d2 = norm([g * Math.sin(a[0] + a[1]), -Math.cos(a[0] + a[1]), a[2] || 0]); }
+    const p1 = add(b, sc(d1, l1)), p2 = add(p1, sc(d2, l2)); return [b, p1, p2]; };
+  const legs = [limb(hip, P.ll, TH, SH, -1), limb(hip, P.rl, TH, SH, 1)], arms = [limb(sh, P.la, UA, FA, -1), limb(sh, P.ra, UA, FA, 1)];
+  const SK = { spec: .25 };
+  // legs + shoes
+  legs.forEach(l => { tube(l[0], l[1], .085 * s, out.pants, SK); tube(l[1], l[2], .08 * s, out.pants, SK); sphere(add(l[2], [0, .01 * s, .06 * s]), .1 * s, out.shoes || '#2a2a2e', { s: [.85, .6, 1.5], spec: .4 }); });
+  // body
+  const bodyR = .2 * s;
+  tube(add(hip, [0, .03 * s, 0]), add(neck, sc(U, -.05 * s)), bodyR, out.shirt, { spec: .2 });
+  if (out.skirt || out.robe) { const low = out.robe ? .12 : .36; sphere(add(hip, [0, -.02, 0]), .25 * s, out.shirt, { s: [1.05, 1, 1.05], spec: .2 });
+    const n = out.robe ? 5 : 3; for (let i = 1; i <= n; i++) { const y = hip[1] - (hip[1] - low) * i / n; cyl([hip[0], y, hip[2]], (.25 + .05 * i) * s, (hip[1] - low) / n * 1.05, out.shirt, { spec: .2, outline: i === n }); } }
+  if (out.band) cyl(add(hip, [0, .02, 0]), bodyR * 1.03, .05 * s, out.band, { outline: false });
+  const bf = [0, -Math.sin(lean), Math.cos(lean)];
+  if (out.tie) { const a = add(l3(neck, hip, .02), sc(bf, bodyR * .95)), b = add(l3(neck, hip, .55), sc(bf, bodyR * .98)); tube(a, b, .035 * s, out.tie, { spec: .3, outline: false }); sphere(b, .05 * s, out.tie, { outline: false }); }
+  if (out.badge) sphere(add(l3(neck, hip, .25), add(sc(bf, bodyR * .95), [.09 * s, 0, 0])), .04 * s, '#FFC21A', { s: [1, 1, .4], spec: .9, outline: false });
+  if (P.bag) { push(M4.mul(M4.T(...l3(hip, neck, .55)), M4.RX(lean))); box([0, 0, -.22 * s], [.36 * s, .44 * s, .18 * s], C.blue, { r: .07 * s, spec: .3 }); pop2(); }
+  // arms + hands
+  arms.forEach((l, i) => { tube(l[0], l[1], .07 * s, out.shirt, SK); tube(l[1], l[2], .065 * s, out.shirt, SK); sphere(l[2], (i == 1 && P.fist ? .1 : .08) * s, '#ffffff', { spec: .3 }); });
+  if (P.phone) { const h = arms[1][2]; push(M4.T(...h)); box([0, .13 * s, .05 * s], [.17 * s, .32 * s, .035 * s], INK, { r: .02 * s, spec: .6 }); quad([0, .13 * s, .07 * s], .14 * s, .27 * s, '#9fd0ff', { unlit: 1 }); pop2(); }
+  // head
+  sphere(hc, R, '#ffffff', { spec: .3, s: [1, .96, .96] });
+  toonFace(hc, R, F, U, Xa, P.face || 'normal', s, P);
+  toonHair(out, hc, R, F, U, Xa, s);
+  return { hc: xf(hc), hands: arms.map(a => xf(a[2])), neck: xf(neck), hip: xf(hip), top: xf(add(hc, sc(U, R * 1.1))), tie: xf(l3(neck, hip, .3)) };
+}
+function toonFace(hc, R, F, U, X, ex, s, P) {
+  const on = (x, u, d = 1) => add(hc, sc(norm(add(F, add(sc(X, x), sc(U, u)))), R * d)); const K = '#1d1d1f', O = { spec: .2, cast: false, outline: false };
+  const lw = .028 * s, er = .05 * s;
+  const arc = (x0, x1, base, curv, w = lw, xo = 0, n = 8) => { let pv = null; const hh = ((x1 - x0) / 2) ** 2; for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n); const p = on(x + xo, base + curv * ((x - (x0 + x1) / 2) ** 2 - hh)); if (pv) tube(pv, p, w, K, O); pv = p; } };
+  const brow = (inner, outer) => [-1, 1].forEach(g => tube(on(g * .14, .3 + inner), on(g * .44, .3 + outer), lw * 1.1, K, O));
+  const eyes = (r = er) => [-1, 1].forEach(g => { if (P.blink) tube(on(g * .29 - .07, .1), on(g * .29 + .07, .1), lw, K, O); else sphere(on(g * .29, .1, .985), r, K, { ...O, spec: .9 }); });
+  if (ex === 'sleep') { [-1, 1].forEach(g => arc(g * .29 - .09, g * .29 + .09, .08, 3)); brow(0, -.02); sphere(on(0, -.34), .035 * s, K, O); return; }
+  if (ex === 'happy') { [-1, 1].forEach(g => arc(g * .29 - .09, g * .29 + .09, .1, -4)); brow(.05, .02); arc(-.28, .28, -.22, 2.4, lw * 1.4); return; }
+  if (ex === 'shock') { [-1, 1].forEach(g => { const c = on(g * .28, .12, .97); sphere(c, .09 * s, '#ffffff', { ...O, spec: .5 }); sphere(add(c, sc(norm(sub(c, hc)), .08 * s)), .04 * s, K, O); }); brow(.12, .1); sphere(on(0, -.36, .98), .07 * s, K, { ...O, s: [1, 1.3, .6] }); return; }
+  eyes();
+  if (ex === 'determined' || ex === 'angry') { brow(-.06, .06); tube(on(-.14, -.32), on(.14, -.32), lw, K, O); return; }
+  if (ex === 'sad') { brow(.06, -.06); arc(-.2, .2, -.38, -1.8); return; }
+  if (ex === 'blank') { brow(0, 0); tube(on(-.14, -.32), on(.14, -.32), lw, K, O); return; }
+  if (ex === 'smug') { [-1, 1].forEach(g => tube(on(g * .14, .27), on(g * .44, g > 0 ? .33 : .27), lw * 1.1, K, O)); arc(-.12, .24, -.27, 1.6, lw, .02); return; }
+  if (ex === 'talk') { brow(.02, 0); if (P.talkOpen) sphere(on(0, -.32, .97), .06 * s, '#8b1e2e', { ...O, s: [1.2, .8, .6] }); else arc(-.18, .18, -.28, 1.6); return; }
+  brow(.02, 0); arc(-.22, .22, -.26, 1.8);
+}
+function toonHair(out, hc, R, F, U, X, s) {
+  const H = out.hairCol || '#3a2a20', on = (x, u, d = 1) => add(hc, sc(norm(add(F, add(sc(X, x), sc(U, u)))), R * d));
+  if (out.mustache) { const m = on(0, -.16, .99); [-1, 1].forEach(g => tube(m, add(m, add(sc(X, g * .12 * s), sc(U, -.03 * s))), .035 * s, out.mustache, { outline: false })); }
+  if (out.glasses) [-1, 1].forEach(g => { const c = on(g * .29, .1, 1.02); sphere(c, .085 * s, '#ffffff', { s: [1, 1, .25], spec: .9, ow: .002 }); sphere(add(c, sc(F, .01)), .045 * s, '#1d1d1f', { s: [1, 1, .3], outline: false }); });
+  if (out.beard) sphere(add(hc, add(sc(U, -R * .7), sc(F, R * .45))), R * .55, out.beard, { s: [1.1, .9, .8], spec: .1 });
+  const top = add(hc, sc(U, R * .95));
+  if (out.hair === 'tuft') { for (let i = 0; i < 3; i++) { const a = add(top, sc(X, (i - 1) * .06 * s)); tube(a, add(a, add(sc(U, .14 * s), sc(F, (.05 - i * .03) * s))), .045 * s, H, { spec: .2 }); } sphere(add(top, sc(F, -.08 * s)), .12 * s, H, { s: [1.4, .6, 1.2] }); }
+  else if (out.hair === 'bun') { sphere(add(hc, add(sc(U, R * .2), sc(F, -R * .18))), R * 1.04, H, { s: [1, .9, 1], spec: .2 }); sphere(add(hc, add(sc(U, R * 1.05), sc(F, -R * .5))), R * .38, H); }
+  else if (out.hair === 'side') { [-1, 1].forEach(g => sphere(add(hc, add(sc(X, g * R * .92), sc(U, R * .05))), R * .22, H, { s: [.6, 1, 1.2] })); }
+  else if (out.hair === 'police') { cyl(add(hc, sc(U, R * .75)), R * 1.0, R * .45, H, { spec: .3 }); box(add(hc, add(sc(U, R * .58), sc(F, R * .85))), [R * 1.3, R * .08, R * .55], '#1d1d1f', { r: .01 }); sphere(add(hc, add(sc(U, R * .85), sc(F, R * .95))), R * .14, '#FFC21A', { s: [1, 1, .4], outline: false }); }
+  else if (out.hair === 'capb') { sphere(add(hc, sc(U, R * .3)), R * 1.03, H, { s: [1, .75, 1] }); box(add(hc, add(sc(U, R * .45), sc(F, R * .9))), [R * 1.1, R * .08, R * .7], H, { r: .01 }); }
+  else if (out.hair === 'turban') { for (let i = 0; i < 3; i++) sphere(add(hc, sc(U, R * (.55 + i * .2))), R * (1.08 - i * .18), H, { s: [1, .4, 1], spec: .1, outline: i === 2 }); }
+  else if (out.hair === 'hijab') { sphere(add(hc, add(sc(U, R * .08), sc(F, -R * .1))), R * 1.12, H, { s: [1, 1.05, 1], spec: .1 }); }
+}
+const karimStick = karim;
+karim = function (P) { return TOON ? toonChar(P) : karimStick(P); };
+
+// ---------- comic textures ----------
+function patternTex(key, w, h, fn) { return tex(key, w, h, (x) => fn(x, w, h)); }
+const TEX = {
+  tiles: (base, line) => patternTex('tiles' + base + line, 512, 256, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); x.strokeStyle = line; x.lineWidth = 3; for (let i = 0; i <= w; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 0; j <= h; j += 32) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } x.globalAlpha = .12; x.fillStyle = '#000'; for (let k = 0; k < 40; k++) x.fillRect(Math.random() * w, Math.random() * h, 3, 18 + Math.random() * 40); }),
+  bricks: (base, line) => patternTex('bricks' + base + line, 512, 256, (x, w, h) => { x.fillStyle = line; x.fillRect(0, 0, w, h); for (let j = 0; j < h / 24; j++) for (let i = -1; i < w / 56 + 1; i++) { x.fillStyle = base; x.globalAlpha = .85 + Math.random() * .15; x.fillRect(i * 56 + (j % 2) * 28 + 2, j * 24 + 2, 52, 20); } x.globalAlpha = 1; }),
+  planks: (base) => patternTex('planks' + base, 512, 512, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 3; for (let j = 0; j < h; j += 48) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); for (let i = (j / 48 % 2) * 90; i < w; i += 180) { x.beginPath(); x.moveTo(i, j); x.lineTo(i, j + 48); x.stroke(); } } }),
+  stars: () => patternTex('stars', 512, 64, (x, w, h) => { x.fillStyle = '#2C5AA0'; x.fillRect(0, 0, w, h); x.fillStyle = '#FFC21A'; for (let i = 16; i < w; i += 48) { x.save(); x.translate(i, h / 2); x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 7 : 16, a = k * Math.PI / 5 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.restore(); } }),
+  poster: (bg, fg, kind) => patternTex('poster' + bg + fg + kind, 256, 320, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = bg; x.fillRect(12, 12, w - 24, h - 24); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(w / 2, h * .38, 56, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = '#1d1d1f'; x.stroke(); x.fillStyle = '#1d1d1f'; x.beginPath(); x.arc(w / 2 - 18, h * .36, 6, 0, 7); x.arc(w / 2 + 18, h * .36, 6, 0, 7); x.fill(); x.fillStyle = fg; x.fillRect(40, h * .68, w - 80, 18); x.fillRect(60, h * .76, w - 120, 14); })
+};
+function wallPanel(x, y, z, w, h, t, rotY = 0) { quad([x, y, z], w, h, '#ffffff', { tex: t, rot: M4.RY(rotY) }); }
+function floorPanel(x, y, z, w, d, t) { quad([x, y, z], w, d, '#ffffff', { tex: t, rot: M4.RX(-PI / 2) }); }
+
+// ---------- more objects ----------
+defObj('bars', c => { for (let i = -4; i <= 4; i++) cyl([i * .17, 1.15, 0], .03, 2.3, c || '#6b7380', { spec: .8 }); [.15, 2.25].forEach(y => box([0, y, 0], [1.6, .08, .08], c || '#6b7380', { r: .02, spec: .6 })); });
+defObj('bunkbed', c => { [[-1, -.32], [1, -.32], [-1, .32], [1, .32]].forEach(p => box([p[0], .9, p[1]], [.07, 1.8, .07], '#5a6270', { r: .02 })); [.35, 1.25].forEach(y => { box([0, y, 0], [2.1, .1, .7], '#5a6270', { r: .02 }); box([0, y + .1, 0], [2.0, .12, .65], c || '#E9E2D0', { r: .05 }); box([-.75, y + .2, 0], [.4, .1, .5], '#ffffff', { r: .04 }); }); });
+defObj('poster', c => { const [bg, fg] = String(c || '#FF6B6B|#1d1d1f').split('|'); box([0, 1.75, -.01], [.62, .78, .02], '#ffffff', { r: .01 }); quad([0, 1.75, .012], .58, .74, '#ffffff', { tex: TEX.poster(bg || '#FF6B6B', fg || '#1d1d1f', 0), unlit: 1 }); });
+defObj('chairsrow', c => { const cols = String(c || '#E74C3C|#16A085|#2E86DE').split('|'); box([0, .25, 0], [2.0, .06, .5], '#4a4f5a', { r: .02 }); [-.8, .8].forEach(x => box([x, .12, 0], [.06, .25, .4], '#4a4f5a')); cols.forEach((k, i) => { const x = -.66 + i * .66; box([x, .46, 0], [.6, .1, .5], k, { r: .06, spec: .4 }); box([x, .82, -.22], [.6, .6, .08], k, { r: .06, spec: .4 }); }); });
+defObj('crate', c => { const k = c || '#FFC21A'; box([0, .3, 0], [.6, .6, .6], k, { r: .03, spec: .2 }); [-.22, .22].forEach(x => box([x, .3, .305], [.06, .55, .01], '#1d1d1f', { outline: false })); box([0, .3, .305], [.55, .06, .01], '#1d1d1f', { outline: false }); });
+defObj('bottles', c => { box([0, .45, 0], [1.0, .9, .4], '#6b4a33', { r: .02 }); for (let i = 0; i < 6; i++) { const x = -.4 + i * .16; cyl([x, 1.05, 0], .045, .26, c || '#C9862E', { spec: .9 }); cyl([x, 1.22, 0], .018, .1, '#7a5534'); } });
+defObj('cat', c => { const k = c || '#F39C3D'; sphere([0, .22, 0], .2, k, { s: [1.3, .9, .9] }); sphere([.26, .36, 0], .14, k); [-1, 1].forEach(g => tube([.3, .48, g * .07], [.34, .56, g * .08], .03, k)); [-1, 1].forEach(g => sphere([.38, .38, g * .05], .02, '#1d1d1f', { outline: false })); tube([-.25, .25, 0], [-.4, .5, .05], .035, k); [[-.12, .08], [.12, .08], [-.12, -.08], [.12, -.08]].forEach(p => sphere([p[0], .04, p[1]], .05, '#ffffff')); });
+defObj('house', c => { const k = c || '#F6C177'; box([0, 1.6, 0], [3.2, 3.2, 2.4], k, { r: .05, spec: .1 }); box([0, 3.35, 0], [3.5, .3, 2.6], '#B5533C', { r: .05 }); box([0, .8, 1.21], [.8, 1.6, .06], '#7a4a2a', { r: .03 }); sphere([.25, .8, 1.26], .04, '#FFC21A', { outline: false }); [[-1.05, 2.3], [1.05, 2.3], [-1.05, .95], [1.05, .95]].forEach(p => { box([p[0], p[1], 1.21], [.75, .75, .06], '#ffffff', { r: .02 }); quad([p[0], p[1], 1.25], .62, .62, '#8fd0ff', { unlit: 1 }); box([p[0], p[1] - .42, 1.28], [.85, .08, .14], '#ffffff', { r: .02 }); }); });
+defObj('trafficlight', c => { cyl([0, 1.3, 0], .06, 2.6, '#3a3f4a'); box([0, 2.85, 0], [.32, .85, .3], '#2a2f3a', { r: .06 }); ['#FF4D4D', '#FFC21A', '#3CC07A'].forEach((k, i) => sphere([0, 3.1 - i * .25, .16], .09, k, { unlit: i === 2 ? 1 : 0, outline: false })); });
+defObj('noticeboard', c => { box([0, 1.6, 0], [1.4, .9, .05], '#B9895A', { r: .02 }); ['#ffffff', '#FFE680', '#ffd0d0', '#d0f0ff'].forEach((k, i) => box([-.45 + i * .3, 1.6 + (i % 2) * .12, .03], [.24, .3, .01], k, { outline: false })); });
+defObj('ladder', c => { [-.25, .25].forEach(x => tube([x, 0, .3], [x, 2.6, -.2], .035, c || '#9aa0a8')); for (let i = 1; i < 9; i++) { const t = i / 9; tube([-.25, 2.6 * t, .3 - .5 * t], [.25, 2.6 * t, .3 - .5 * t], .025, c || '#9aa0a8'); } });
+defObj('toilet', c => { box([0, .2, 0], [.4, .4, .5], '#f4f6f8', { r: .1 }); box([0, .55, -.22], [.42, .4, .15], '#f4f6f8', { r: .05 }); });
+
+// ---------- comic places ----------
+Object.assign(PLACES, {
+  prison: s => { roomEnv({ wall: '#9DB0C4', floor: '#6E7A88', window: false, ...s }); floorPanel(0, .002, 0, 12, 6, TEX.tiles('#7d8896', '#66707d'));
+    wallPanel(0, .85, -1.99, 18, 1.7, TEX.tiles('#7FA9C9', '#5d86a8')); wallPanel(-5.14, .85, 0, 12, 1.7, TEX.tiles('#7FA9C9', '#5d86a8'), PI / 2);
+    box([.6, 2.6, -1.96], [.9, .6, .05], '#cfe6f5', { r: .02 }); for (let i = -2; i <= 2; i++) cyl([.6 + i * .16, 2.6, -1.93], .02, .6, '#6b7380');
+    OBJ.bunkbed(-2.6, -1.4, 0, 1, '#E9E2D0'); OBJ.toilet(2.8, -1.6, 0, 1); OBJ.bars(4.2, .2, PI / 2, 1); },
+  police: s => { roomEnv({ wall: '#F7D154', floor: '#E9E4DA', window: false, ...s }); floorPanel(0, .002, 0, 12, 6, TEX.tiles('#EFE8DA', '#d8cfbd'));
+    box([0, .55, -2.0], [18, 1.1, .04], '#3E6FB5'); wallPanel(0, 2.6, -1.97, 18, .32, TEX.stars());
+    ['#FF6B6B|#1d1d1f', '#6BCB77|#1d1d1f', '#4D96FF|#1d1d1f', '#FFD93D|#1d1d1f', '#C77DFF|#1d1d1f'].forEach((k, i) => OBJ.poster(-3 + i * 1.5, -1.98, 0, .9, k));
+    OBJ.chairsrow(-1.2, -1.3, 0, 1); OBJ.desk(2.6, -1.1, 0, 1, '#8B5A2B'); OBJ.plant(-3.9, -1.5, 0, 1.3); OBJ.noticeboard(3.6, -1.98, 0, 1); },
+  neighborhood: s => { const time = s.time || 'day'; lightFor(time, false, [0, 0, 0], 8); BG = hex(SKY[time] || SKY.day); LIGHT.fog = lin(SKY[time] || SKY.day); LIGHT.fogD = 16;
+    box([0, -.05, 2.6], [90, .1, 5], '#8f8d88', { spec: .1 }); for (let i = -20; i < 20; i++) box([i * 1.6, .004, 2.5], [.8, .01, .12], '#ffffff', { cast: false, spec: 0 });
+    box([0, .06, -1.0], [90, .12, 2.6], '#D9CFBE', { spec: .1 }); for (let i = -6; i <= 6; i++) floorPanel(i * 6, .122, -1.0, 6, 2.6, TEX.tiles('#E3D7C3', '#c4b9a5'));
+    const cols = ['#F6C177', '#9AD0EC', '#F4A6A6', '#B5E48C', '#E7C6FF', '#FFD166']; for (let i = -6; i <= 6; i++) OBJ.house(i * 3.6, -3.6, 0, 1, cols[(i + 12) % 6]);
+    [-5.4, 1.8, 5.4].forEach(x => OBJ.tree(x, -1.9, 0, .9)); [-3.6, 3.6].forEach(x => OBJ.streetlamp(x, -2.0, 0, 1));
+    OBJ.car(-4.2, 1.6, 0, 1, '#E74C3C'); OBJ.car(5.2, 3.3, PI, 1, '#3E6FB5'); }
+});
+Object.assign(PLACE_INFO, { prison: { seat: [-2.6, 0, -1.1], seatDy: -.4 }, police: { seat: [-1.2, 0, -1.25], seatDy: -.36 }, neighborhood: { ground: .12, spots: { center: [0, .12, -.4], left: [-1.6, .12, -.4], right: [1.6, .12, -.4] } } });
+for (const id of Object.keys(OUTFITS)) if (!CHARS[id]) CHARS[id] = {};
+
 function charPose(c, lt, dur, S, n, sceneProps) {
   const g0 = (S.spots.center || [0, 0, 0])[1];
   const base = (c.x != null && isFinite(c.x)) ? [clamp(+c.x, -4.2, 4.2), g0, clamp(c.z != null ? +c.z : .5, -1.6, 2.2)] : (S.spots[c.pos] || S.spots.center).slice();
@@ -476,6 +619,7 @@ function charPose(c, lt, dur, S, n, sceneProps) {
     default: P = { ...STAND, face: f || 'normal', tilt: Math.sin(t * 1.3) * .08, dy: Math.sin(t * 2) * .01, la: [.3 + Math.sin(t * 1.7) * .08, Math.max(0, Math.sin(t * .9)) * -.5, .2], ra: [.3 + Math.sin(t * 1.3 + 1) * .1, Math.max(0, Math.sin(t * .7 + 2)) * -.9, .3] };
   }
   if (P.mode !== 'side' && c.action !== 'sleep' && n === 1 && yaw === 0) yaw = .12;
+  P.who = c.id;
   Object.assign(P, { tie: look.tie, tieCol: look.tieCol, hair: look.hair, skirt: look.skirt, mustache: look.mustache, glasses: look.glasses, cap: look.cap, bag: c.bag });
   if (c.icon) icon.push(c.icon);
   const moving = (c.action === 'walk' || c.action === 'run') && P.mode === 'side';
