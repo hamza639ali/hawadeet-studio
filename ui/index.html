@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حواديت 3D — الاستوديو</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F1115;--side:#14171D;--card:#171A21;--card2:#1E222B;--line:#262A33;--line2:#333846;--text:#EDEFF3;--mut:#9AA3B2;--mut2:#C9CED8;--yel:#FFC21A;--blue:#8EADFF;--green:#5BE09A}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Cairo,Tahoma,sans-serif}
+a{color:var(--yel);text-decoration:none}button,input,select,textarea{font-family:inherit}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+aside.side{flex:1 1 220px;max-width:260px;background:var(--side);border-left:1px solid #242832;padding:24px 16px;display:flex;flex-direction:column;gap:6px}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 22px}.logo .ic{width:38px;height:38px;border-radius:10px;background:var(--yel);display:flex;align-items:center;justify-content:center}
+.nav{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;color:var(--mut2)}.nav:hover{background:#1E222B}.nav.on{background:#232733;color:#fff;font-weight:700}
+main{flex:999 1 560px;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-size:30px;font-weight:800}h2{margin:0;font-size:18px}.sub{margin:4px 0 0;color:var(--mut);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--yel);color:#14171D;font-weight:800;padding:12px 20px;border-radius:12px;border:none;cursor:pointer;font-size:15px}
+.btn.ghost{background:#232733;color:var(--text);border:1px solid #3A404C}.btn:disabled{opacity:.5;cursor:default}
+.in{font-size:15px;color:var(--text);background:#0F1115;border:1px solid var(--line2);border-radius:10px;padding:11px 14px;width:100%}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--mut2)}
+.badge{font-size:13px;font-weight:700;padding:5px 12px;border-radius:99px;white-space:nowrap}
+.ep{display:flex;flex-wrap:wrap;align-items:center;gap:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer}.ep:hover{border-color:#3A404C}
+.thumb{width:160px;height:90px;border-radius:10px;background:#E9D8C4;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.bar{height:8px;background:#2A2F3A;border-radius:99px;overflow:hidden}.bar>div{height:100%;background:var(--blue);border-radius:99px;transition:width .4s}
+.drop{display:flex;flex-direction:column;align-items:center;gap:8px;border:2px dashed #3A404C;border-radius:14px;padding:28px;text-align:center;cursor:pointer}.drop.hot{border-color:var(--yel);background:#2A2512}
+.step{display:flex;gap:14px}.dot{width:30px;height:30px;border-radius:99px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none;border:2px solid #3A404C;background:#1E222B;color:var(--mut)}
+.step.done .dot{background:#173A2A;border-color:var(--green);color:var(--green)}.step.now .dot{background:#1C2A4D;border-color:#6E95FF;color:var(--blue)}
+.log{background:#0B0D11;border-radius:12px;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.8;color:var(--mut);direction:ltr;text-align:left;max-height:260px;overflow:auto;white-space:pre-wrap}
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}.parts div{border-radius:8px;padding:6px 0;text-align:center;font-size:11px;font-weight:700;background:#1C2A4D;color:var(--blue);border:1px solid #34508F}
+.scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.scene{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.scene select{font-size:13px;color:var(--text);background:#0F1115;border:1px solid var(--line2);border-radius:8px;padding:6px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chip{font-size:14px;font-weight:700;padding:9px 14px;border-radius:99px;border:1px solid var(--line2);background:var(--card2);color:var(--mut2);cursor:pointer}.chip.on{background:var(--yel);color:#14171D;border-color:var(--yel)}
+video{width:100%;border-radius:12px;background:#000}
+.note{background:#2A2512;border:1px solid #5a4a14;color:#FFD45C;border-radius:12px;padding:12px 14px;font-size:14px}
+.err{background:#3a1717;border:1px solid #6b2a2a;color:#ffb3b3;border-radius:12px;padding:12px 14px;font-size:14px}
+@media (max-width:700px){main{padding:20px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14171D" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="5" r="3"/><path d="M12 8v7M12 15l-4 6M12 15l4 6M7 11h10"/></svg></div>
+      <div><div style="font-weight:800;font-size:18px">حواديت 3D</div><div style="font-size:12px;color:var(--mut)">استوديو الحلقات</div></div></div>
+    <a class="nav" data-r="" href="#/">الحلقات</a>
+    <a class="nav" data-r="new" href="#/new">حلقة جديدة</a>
+    <a class="nav" data-r="library" href="#/library">المكتبة</a>
+    <a class="nav" data-r="settings" href="#/settings">الإعدادات</a>
+    <div style="margin-top:auto;font-size:12px;color:var(--mut);padding:8px">شغال على جهازك · مجاني</div>
+  </aside>
+  <main id="view"></main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const api = async (p, o = {}) => { const r = await fetch('/api' + p, { headers: { 'Content-Type': 'application/json' }, ...o, body: o.body ? JSON.stringify(o.body) : undefined }); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = t => { t = Math.max(0, +t || 0); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); };
+const STICK = '<svg width="38" height="50" viewBox="0 0 24 32" fill="none" stroke="#1d1d1f" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="4.5" fill="#fff"/><path d="M12 10.5v10M12 20.5l-5 9M12 20.5l5 9M5 14l7 1 7-3"/></svg>';
+const STATUS = { queued: ['في الطابور', '#262A33', '#C9CED8'], running: ['شغال', '#1C2A4D', '#8EADFF'], done: ['جاهزة', '#173A2A', '#5BE09A'], error: ['فيها مشكلة', '#3a1717', '#ffb3b3'], stopped: ['اتوقفت', '#262A33', '#C9CED8'] };
+const STEPNAMES = ['تفريغ الصوت', 'المخرج بيكتب المشاهد', 'رندر الحلقة العرضي', 'رندر الشورت الطولي', 'تركيب الصوت والكابشن'];
+const LIBV = { sets: { bedroom: 'أوضة نوم', street: 'شارع', busstop: 'محطة أتوبيس', office: 'مكتب', studio: 'ستوديو', stage: 'منصة (لحظة مهمة)' }, shots: { wide: 'واسعة', medium: 'متوسطة', close: 'قريبة', orbit: 'بتلف' },
+  actions: { idle: 'واقف', talk: 'بيتكلم', wave: 'بيسلّم', walk: 'ماشي', run: 'بيجري', jump: 'فرحان بينط', happy: 'مبسوط', sit: 'قاعد', sleep: 'نايم', shocked: 'مصدوم', sad: 'زعلان', think: 'بيفكر', idea: 'جاتله فكرة', phone: 'بيبص في الموبايل', point: 'بيشاور', fist: 'مصمم', cry: 'بيعيط', angry: 'متعصب' },
+  chars: { karim: 'كريم', sara: 'سارة', boss: 'المدير', kid: 'طفل', friend: 'صاحبه' }, props: { clocks: 'منبهات', confetti: 'كونفيتي', tumbleweed: 'كرة قش', bus: 'أتوبيس', rain: 'مطر' } };
+let timer = null;
+
+function route() {
+  clearInterval(timer); const h = location.hash.replace(/^#\/?/, ''); const [r, id] = h.split('/');
+  document.querySelectorAll('.nav').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'ep' ? '' : r)));
+  if (r === 'new') return viewNew(); if (r === 'settings') return viewSettings(); if (r === 'library') return viewLib(); if (r === 'ep') return viewEp(id); viewList();
+}
+window.addEventListener('hashchange', route);
+
+async function viewList() {
+  const v = $('#view');
+  const draw = async () => { const eps = await api('/episodes');
+    v.innerHTML = `<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px"><div><h1>الحلقات</h1><p class="sub">ارفع الفويس أوفر، والاستوديو يطلّع الحلقة العرضي والشورت لوحده.</p></div><a class="btn" href="#/new">+ حلقة جديدة</a></header>
+    ${eps.length ? '' : `<div class="card" style="text-align:center;padding:40px"><div style="font-size:18px;font-weight:700">لسه مفيش حلقات</div><p class="sub">ابدأ بأول حلقة: جهّز فويس أوفر من ElevenLabs وارفعه.</p><a class="btn" href="#/new" style="margin-top:12px">ابدأ أول حلقة</a></div>`}
+    <div class="col">${eps.map(e => { const st = STATUS[e.status] || STATUS.queued; const running = e.status === 'running';
+      return `<div class="ep" onclick="location.hash='#/ep/${e.id}'"><div class="thumb">${STICK}</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:18px;font-weight:700">${esc(e.title)}</div>
+      <div style="color:var(--mut);font-size:14px">${running ? STEPNAMES[e.step] || '' : e.status === 'done' ? `عرضي ${fmt(e.duration)} · شورت ${fmt(e.shortEnd)} · ${e.scenes} مشهد` : esc(e.error || '')}</div>
+      ${running ? `<div class="bar" style="margin-top:8px;max-width:360px"><div style="width:${Math.round((e.progress || 0) * 100)}%"></div></div>` : ''}</div>
+      <span class="badge" style="background:${st[1]};color:${st[2]}">${running ? st[0] + ' ' + Math.round((e.progress || 0) * 100) + '%' : st[0]}</span></div>`; }).join('')}</div>`;
+    if (!eps.some(e => e.status === 'running' || e.status === 'queued')) clearInterval(timer); };
+  await draw(); timer = setInterval(draw, 2500);
+}
+
+function viewNew() {
+  const v = $('#view'); let file = null;
+  v.innerHTML = `<header><a href="#/" style="color:var(--mut);font-size:14px">الحلقات ‹</a><h1 style="margin-top:6px">حلقة جديدة</h1><p class="sub">ارفع الصوت، اكتب الاسم، ودوس ابدأ.</p></header>
+  <div class="row"><div class="col" style="flex:3 1 460px">
+    <div class="card col"><h2>1. الفويس أوفر</h2>
+      <label class="drop" id="drop"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFC21A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+        <span style="font-size:16px;font-weight:700" id="dropTxt">اسحب ملف الصوت هنا، أو دوس واختار من جهازك</span><span style="font-size:13px;color:var(--mut)">MP3 أو WAV أو M4A</span><input type="file" id="file" accept="audio/*" style="display:none"></label>
+      <audio id="player" controls style="width:100%;display:none"></audio></div>
+    <div class="card col"><h2>2. تفاصيل الحلقة</h2>
+      <label class="f">اسم الحلقة<input class="in" id="title" placeholder="مثلاً: الأتوبيس"></label>
+      <label class="f">نص الحدوتة (اختياري — مهم لو مفيش مفتاح Groq، علشان الكابشن)<textarea class="in" id="script" rows="5" placeholder="الصق نص الحدوتة اللي اتسجل..."></textarea></label>
+      <label class="f">ملاحظات للمخرج (اختياري)<textarea class="in" id="notes" rows="2" placeholder="مثلاً: خلّي المشاهد الأولى في أوضة النوم بالليل"></textarea></label></div>
+  </div><div class="col" style="flex:2 1 300px">
+    <div class="card col"><h2>هيطلع إيه؟</h2><p class="sub" style="margin:0">حلقة عرضي 16:9 كاملة + شورت طولي 9:16 من أول الحلقة (بيقف عند أقرب سكتة بين الحدين اللي في الإعدادات)، بكابشن متحرك كلمة كلمة.</p><div id="keysNote"></div></div>
+    <button class="btn" id="go" style="font-size:18px;padding:16px">ابدأ الإنتاج</button><div id="msg"></div>
+  </div></div>`;
+  api('/settings').then(s => { if (!s.hasGroq && !s.hasGemini) $('#keysNote').innerHTML = `<div class="note">مفيش مفاتيح ذكاء اصطناعي لسه. الاستوديو هيشتغل بالمخرج المدمج، والكابشن محتاج نص الحدوتة. ضيف المفاتيح المجانية من <a href="#/settings">الإعدادات</a> علشان نتيجة أحسن.</div>`; });
+  const setFile = f => { file = f; $('#dropTxt').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + 'MB'; const p = $('#player'); p.src = URL.createObjectURL(f); p.style.display = 'block'; if (!$('#title').value) $('#title').value = f.name.replace(/\.[^.]+$/, ''); };
+  $('#file').onchange = e => e.target.files[0] && setFile(e.target.files[0]);
+  const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('hot'); }; d.ondragleave = () => d.classList.remove('hot');
+  d.ondrop = e => { e.preventDefault(); d.classList.remove('hot'); const f = e.dataTransfer.files[0]; if (f) setFile(f); };
+  $('#go').onclick = async () => { if (!file) { $('#msg').innerHTML = '<div class="err">اختار ملف الصوت الأول.</div>'; return; }
+    $('#go').disabled = true; $('#go').textContent = 'بيرفع...';
+    const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(file); });
+    try { const { id } = await api('/episodes', { method: 'POST', body: { title: $('#title').value.trim(), script: $('#script').value, notes: $('#notes').value, audioName: file.name, audioBase64: b64 } }); location.hash = '#/ep/' + id; }
+    catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; $('#go').disabled = false; $('#go').textContent = 'ابدأ الإنتاج'; } };
+}
+
+async function viewEp(id) {
+  const v = $('#view'); let lastStatus = null; let edited = null;
+  const draw = async () => { const { state: s, episode: ep, input } = await api('/episodes/' + id); if (!s) { v.innerHTML = '<div class="err">الحلقة مش موجودة</div>'; return; }
+    if (s.status === lastStatus && s.status === 'done') return; lastStatus = s.status;
+    const head = `<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px"><div><a href="#/" style="color:var(--mut);font-size:14px">الحلقات ‹</a><h1 style="margin-top:6px">${esc(s.title)}</h1>
+      <p class="sub">${ep ? `${fmt(ep.duration)} · ${ep.scenes?.length || 0} مشهد · التفريغ: ${esc(ep.transcribedBy || '-')} · المخرج: ${esc(ep.directedBy || '-')}` : ''}</p></div>
+      <div style="display:flex;gap:8px">${s.status === 'running' ? `<button class="btn ghost" onclick="stopEp('${id}')">إيقاف</button>` : `<button class="btn ghost" onclick="delEp('${id}')">مسح الحلقة</button>`}</div></header>`;
+    if (s.status !== 'done') {
+      const step = s.step || 0;
+      v.innerHTML = head + `<div class="row"><div class="card col" style="flex:2 1 320px"><h2>مراحل الشغل</h2>${STEPNAMES.map((n, i) => `<div class="step ${i < step ? 'done' : i === step && s.status === 'running' ? 'now' : ''}"><div class="dot">${i < step ? '✓' : i + 1}</div><div style="padding-top:2px;font-weight:700">${n}${i === step && s.status === 'running' && (i === 2 || i === 3) ? ' — ' + Math.round((s.progress || 0) * 100) + '%' : ''}</div></div>`).join('')}</div>
+        <div class="col" style="flex:3 1 420px">${s.status === 'error' || s.status === 'stopped' ? `<div class="err">${esc(s.error || 'اتوقفت')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="act('${id}','restart')">جرّب تاني من الأول</button>${ep && ep.scenes && ep.scenes.length ? `<button class="btn ghost" onclick="act('${id}','rerender')">كمّل من الرندر</button>` : ''}</div>` : ''}
+        ${s.status === 'running' && (step === 2 || step === 3) ? `<div class="card col"><h2>${step === 2 ? 'رندر الحلقة العرضي' : 'رندر الشورت'}</h2><div class="bar"><div style="width:${Math.round((s.progress || 0) * 100)}%;background:${step === 2 ? '#6E95FF' : '#FFC21A'}"></div></div>${s.parts ? `<div class="parts">${s.parts.map((p, i) => `<div>${i + 1}<br>${Math.round(p * 100)}%</div>`).join('')}</div>` : ''}</div>` : ''}
+        <div class="card col"><h2>السجل</h2><div class="log" id="log">${esc((s.log || []).join('\n'))}</div></div></div></div>`;
+      const lg = $('#log'); if (lg) lg.scrollTop = lg.scrollHeight;
+      return;
+    }
+    clearInterval(timer);
+    const t = Date.now();
+    v.innerHTML = head + `<div class="row"><div class="card col" style="flex:3 1 520px"><h2>الحلقة العرضي</h2><video controls src="/files/${id}/horizontal.mp4?v=${t}"></video></div>
+      <div class="col" style="flex:1 1 260px"><div class="card col"><h2>الشورت (0:00 – ${fmt(s.shortEnd)})</h2><video controls src="/files/${id}/short.mp4?v=${t}" style="max-height:520px"></video></div>
+      <div class="card col"><h2>التحميل</h2><a class="btn" href="/files/${id}/horizontal.mp4?download=${encodeURIComponent(s.title + ' - horizontal.mp4')}">تحميل الحلقة العرضي</a><a class="btn" href="/files/${id}/short.mp4?download=${encodeURIComponent(s.title + ' - short.mp4')}">تحميل الشورت</a><a class="btn ghost" href="/files/${id}/captions.srt?download=${encodeURIComponent(s.title + '.srt')}">ملف الكابشن SRT</a></div></div></div>
+      <div class="card col"><h2>تعديل للمخرج</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><input class="in" id="dnotes" style="flex:1 1 280px" placeholder="مثلاً: خلي المشاهد اللي في الشارع بالليل، وكريم يجري أكتر" value="${esc(input?.notes || '')}"><button class="btn ghost" onclick="redirect('${id}')">أعد الإخراج والرندر</button></div></div>
+      <section class="col"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h2 style="font-size:20px">المشاهد (${ep.scenes.length})</h2><button class="btn" id="rr" onclick="rerender('${id}')" disabled>أعد الرندر بتعديلاتي</button></div>
+      <div class="scenes">${ep.scenes.map((sc, i) => sceneCard(sc, i, ep)).join('')}</div></section>`;
+    edited = JSON.parse(JSON.stringify(ep.scenes)); window.__edit = edited;
+  };
+  await draw(); timer = setInterval(draw, 2000);
+}
+function opts(map, val) { return Object.entries(map).map(([k, l]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${l}</option>`).join(''); }
+function sceneCard(sc, i, ep) {
+  const cap = (ep.captions || []).filter(c => c.s < sc.end && c.e > sc.start).map(c => c.text).join(' ');
+  return `<div class="scene"><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut)"><span>مشهد ${i + 1}${sc.start < ep.shortEnd ? ' · <span style="color:#FFD45C">في الشورت</span>' : ''}</span><span>${fmt(sc.start)} – ${fmt(sc.end)}</span></div>
+    <div style="font-size:13px;color:var(--mut2)">« ${esc(cap || '—')} »</div>
+    <div class="grid2"><select onchange="ed(${i},'set',this.value)">${opts(LIBV.sets, sc.set)}</select><select onchange="ed(${i},'shot',this.value)">${opts(LIBV.shots, sc.shot)}</select>
+    <select onchange="ed(${i},'time',this.value)">${opts({ day: 'نهار', night: 'ليل' }, sc.time)}</select><select onchange="ed(${i},'prop',this.value)"><option value="">من غير إكسسوار</option>${opts(LIBV.props, (sc.props || [])[0])}</select></div>
+    ${sc.chars.map((c, j) => `<div class="grid2"><select onchange="edc(${i},${j},'id',this.value)">${opts(LIBV.chars, c.id)}</select><select onchange="edc(${i},${j},'action',this.value)">${opts(LIBV.actions, c.action)}</select></div>`).join('')}</div>`;
+}
+function dirty() { const b = $('#rr'); if (b) b.disabled = false; }
+window.ed = (i, k, v) => { const s = window.__edit[i]; if (k === 'prop') s.props = v ? [v] : []; else s[k] = v; dirty(); };
+window.edc = (i, j, k, v) => { window.__edit[i].chars[j][k] = v; dirty(); };
+window.rerender = async id => { await api(`/episodes/${id}/rerender`, { method: 'POST', body: { scenes: window.__edit } }); route(); };
+window.redirect = async id => { await api(`/episodes/${id}/redirect`, { method: 'POST', body: { notes: $('#dnotes').value } }); route(); };
+window.act = async (id, a) => { await api(`/episodes/${id}/${a}`, { method: 'POST', body: {} }); route(); };
+window.stopEp = async id => { await api(`/episodes/${id}/stop`, { method: 'POST', body: {} }); };
+window.delEp = async id => { if (!confirm('متأكد إنك عايز تمسح الحلقة دي؟')) return; await api('/episodes/' + id, { method: 'DELETE' }); location.hash = '#/'; };
+
+async function viewSettings() {
+  const s = await api('/settings'); const v = $('#view');
+  v.innerHTML = `<header><h1>الإعدادات</h1><p class="sub">المفاتيح بتتحفظ على جهازك بس، في ملف data/settings.json.</p></header>
+  <div class="row"><div class="card col" style="flex:1 1 380px"><h2>الذكاء الاصطناعي (مجاني)</h2>
+    <label class="f">مفتاح Groq — للتفريغ بتوقيت كل كلمة + مخرج احتياطي <input class="in" id="groqKey" value="${esc(s.groqKey)}" placeholder="gsk_..."></label>
+    <div style="font-size:13px;color:var(--mut)">من console.groq.com ← API Keys (مجاني من غير فيزا)</div>
+    <label class="f">مفتاح Gemini — المخرج الأساسي <input class="in" id="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..."></label>
+    <div style="font-size:13px;color:var(--mut)">من aistudio.google.com ← Get API key</div>
+    <div class="grid2"><label class="f">موديل Gemini<input class="in" id="geminiModel" value="${esc(s.geminiModel)}"></label><label class="f">موديل Groq<input class="in" id="groqModel" value="${esc(s.groqModel)}"></label></div>
+    <label class="f">لغة الصوت<select class="in" id="lang">${opts({ ar: 'عربي', en: 'English' }, s.lang)}</select></label></div>
+  <div class="card col" style="flex:1 1 380px"><h2>الفيديو</h2>
+    <div class="grid2"><label class="f">الجودة<select class="in" id="quality">${opts({ '1080': '1080p', '720': '720p (أسرع)' }, s.quality)}</select></label><label class="f">فريم في الثانية<select class="in" id="fps">${opts({ '30': '30', '24': '24 (أسرع)' }, String(s.fps))}</select></label>
+    <label class="f">أجزاء الرندر مع بعض (0 = أوتوماتيك)<input class="in" id="workers" type="number" min="0" max="12" value="${s.workers}"></label><label class="f">لون الكلمة اللي بتتقال<input class="in" id="capColor" type="color" value="${esc(s.capColor)}" style="height:46px;padding:4px"></label></div>
+    <h2 style="margin-top:6px">الشورت</h2><div class="grid2"><label class="f">أقل مدة (ثانية)<input class="in" id="shortMin" type="number" value="${s.shortMin}"></label><label class="f">أقصى مدة (ثانية)<input class="in" id="shortMax" type="number" value="${s.shortMax}"></label></div></div></div>
+  <div><button class="btn" id="save">احفظ الإعدادات</button> <span id="saved" style="color:var(--green);margin-right:10px"></span></div>`;
+  $('#save').onclick = async () => { const b = {}; ['groqKey', 'geminiKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); await api('/settings', { method: 'POST', body: b }); $('#saved').textContent = 'اتحفظ ✓'; };
+}
+
+function viewLib() {
+  const sec = (t, m) => `<div class="card col"><h2>${t}</h2><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.values(m).map(x => `<span class="chip">${x}</span>`).join('')}</div></div>`;
+  $('#view').innerHTML = `<header><h1>المكتبة</h1><p class="sub">ده كل اللي المخرج يقدر يستخدمه دلوقتي. كل ما المكتبة تكبر، الحواديت تبقى أغنى.</p></header>
+    ${sec('الأماكن', LIBV.sets)}${sec('الشخصيات', LIBV.chars)}${sec('الحركات', LIBV.actions)}${sec('الإكسسوارات', LIBV.props)}${sec('الكاميرا', LIBV.shots)}`;
+}
+route();
+</script>
+</body>
+</html>

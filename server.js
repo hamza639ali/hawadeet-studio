@@ -1,0 +1,63 @@
+// حواديت 3D — local studio server. Run: node server.js  then open http://localhost:4747
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const P = require('./lib/pipeline');
+
+const PORT = +process.env.PORT || 4747;
+const UI = path.join(__dirname, 'ui', 'index.html');
+const TYPES = { '.mp4': 'video/mp4', '.srt': 'text/plain; charset=utf-8', '.json': 'application/json', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4' };
+
+function send(res, code, body, type = 'application/json; charset=utf-8') { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); }
+function body(req, limit = 300 * 1024 * 1024) {
+  return new Promise((resolve, reject) => { const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { reject(new Error('الملف كبير قوي')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch (e) { reject(new Error('بيانات مش مفهومة')); } });
+    req.on('error', reject); });
+}
+function serveFile(req, res, file) {
+  if (!fs.existsSync(file)) return send(res, 404, { error: 'مش موجود' });
+  const stat = fs.statSync(file); const type = TYPES[path.extname(file)] || 'application/octet-stream';
+  const range = req.headers.range;
+  const dl = new URL(req.url, 'http://x').searchParams.get('download');
+  const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes' };
+  if (dl) headers['Content-Disposition'] = `attachment; filename="${encodeURIComponent(dl)}"`;
+  if (range) { const m = range.match(/bytes=(\d*)-(\d*)/); const start = m[1] ? +m[1] : 0; const end = m[2] ? +m[2] : stat.size - 1;
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
+    fs.createReadStream(file, { start, end }).pipe(res); }
+  else { res.writeHead(200, { ...headers, 'Content-Length': stat.size }); fs.createReadStream(file).pipe(res); }
+}
+const safeId = id => /^[a-z0-9]+$/.test(id || '');
+
+http.createServer(async (req, res) => {
+  try {
+    const u = new URL(req.url, 'http://localhost'); const parts = u.pathname.split('/').filter(Boolean);
+    if (req.method === 'GET' && (u.pathname === '/' || u.pathname === '/index.html')) return send(res, 200, fs.readFileSync(UI), 'text/html; charset=utf-8');
+    if (parts[0] === 'files' && safeId(parts[1]) && parts[2] && !parts[2].includes('..')) return serveFile(req, res, path.join(P.dir(parts[1]), path.basename(parts[2])));
+    if (parts[0] !== 'api') return send(res, 404, { error: 'مش موجود' });
+    if (parts[1] === 'settings') {
+      if (req.method === 'GET') { const s = P.getSettings(); return send(res, 200, { ...s, groqKey: s.groqKey ? '••••' + s.groqKey.slice(-4) : '', geminiKey: s.geminiKey ? '••••' + s.geminiKey.slice(-4) : '', hasGroq: !!s.groqKey, hasGemini: !!s.geminiKey }); }
+      const b = await body(req); ['groqKey', 'geminiKey'].forEach(k => { if (typeof b[k] === 'string' && b[k].startsWith('••••')) delete b[k]; });
+      ['fps', 'workers', 'shortMin', 'shortMax'].forEach(k => { if (b[k] !== undefined) b[k] = +b[k]; });
+      P.saveSettings(b); return send(res, 200, { ok: true });
+    }
+    if (parts[1] === 'episodes') {
+      const id = parts[2];
+      if (!id && req.method === 'GET') return send(res, 200, P.listEpisodes());
+      if (!id && req.method === 'POST') { const b = await body(req); if (!b.audioBase64) return send(res, 400, { error: 'مفيش ملف صوت' });
+        const nid = P.createEpisode(b); P.runEpisode(nid); return send(res, 200, { id: nid }); }
+      if (!safeId(id)) return send(res, 400, { error: 'رقم حلقة غلط' });
+      const act = parts[3];
+      if (!act && req.method === 'GET') return send(res, 200, { state: P.readJ(id, 'state.json', null), episode: P.readJ(id, 'episode.json', null), input: P.readJ(id, 'input.json', null) });
+      if (!act && req.method === 'DELETE') { P.deleteEpisode(id); return send(res, 200, { ok: true }); }
+      if (act === 'stop') { P.stopEpisode(id); return send(res, 200, { ok: true }); }
+      if (act === 'rerender') { const b = await body(req); if (b.scenes) P.updateScenes(id, b.scenes); P.runEpisode(id, 'render_h'); return send(res, 200, { ok: true }); }
+      if (act === 'redirect') { const b = await body(req); P.updateNotes(id, b.notes || ''); P.runEpisode(id, 'direct'); return send(res, 200, { ok: true }); }
+      if (act === 'restart') { P.runEpisode(id, 'transcribe'); return send(res, 200, { ok: true }); }
+    }
+    send(res, 404, { error: 'مش موجود' });
+  } catch (e) { console.error(e); send(res, 500, { error: e.message }); }
+}).listen(PORT, () => {
+  console.log('\n  حواديت 3D شغال ✔');
+  console.log(`  افتح المتصفح على:  http://localhost:${PORT}\n`);
+});

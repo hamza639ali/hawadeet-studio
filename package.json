@@ -1,0 +1,12 @@
+{
+  "name": "hawadeet-3d-studio",
+  "version": "0.1.0",
+  "description": "استوديو حواديت 3D: فويس أوفر يتحول لحلقة عرضي + شورت طولي",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright": "^1.49.0"
+  }
+}
