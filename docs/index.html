@@ -86,6 +86,7 @@ const ready = () => K.hf() && K.gh();
 
 // ---------- router ----------
 function route() { clearInterval(timer); const h = location.hash.replace(/^#\/?/, ''); const [r, id] = h.split('/');
+  if (r === 'k' && id) { try { const o = JSON.parse(decodeURIComponent(escape(atob(id.replace(/-/g, '+').replace(/_/g, '/'))))); if (o.hf) localStorage.setItem('hw_hf', o.hf); if (o.gh) localStorage.setItem('hw_gh', o.gh); localStorage.removeItem('hw_ds'); DS = ''; } catch (e) {} history.replaceState(null, '', location.pathname + '#/'); return route(); }
   document.querySelectorAll('.nav').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'ep' ? '' : r)));
   if (!ready() && r !== 'settings') return viewWelcome();
   if (r === 'new') return viewNew(); if (r === 'settings') return viewSettings(); if (r === 'ep') return viewEp(id); viewList(); }
@@ -199,7 +200,15 @@ function viewSettings() {
   <div class="card col" style="flex:1 1 380px"><h2>2. مفتاح GitHub (تشغيل الرندر)</h2>
     <label class="f">المفتاح (بيبدأ بـ github_pat_)<input class="in" type="password" id="gh" value="${esc(K.gh())}" placeholder="github_pat_..."></label>
     <ol style="font-size:13px;color:var(--mut2)"><li>افتح <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">الصفحة دي</a></li><li>Token name: اكتب <b>studio</b>، وExpiration: اختار <b>No expiration</b> أو أطول مدة</li><li>Repository access: اختار <b>Only select repositories</b>، وبعدين <b>hawadeet-studio</b></li><li>Permissions: دوس <b>Add permissions</b>، واختار <b>Actions</b>، وخليها <b>Read and write</b></li><li>دوس <b>Generate token</b> وانسخه</li></ol></div></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ وجرّب</button><span id="out"></span></div>`;
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ وجرّب</button><span id="out"></span></div>
+  <div class="card col" style="margin-top:16px"><h2>لينك الدخول السريع (لموبايلك وأجهزتك)</h2>
+    <div class="sub" style="font-size:14px">لينك واحد فيه مفاتيحك. افتحه مرة على الموبايل وهيتفتح الاستوديو جاهز على طول، من غير ما تكتب حاجة. اعتبره زي الباسورد: ماتبعتهوش لحد ولا في جروب. لو اتسرّب، امسح المفتاحين من Hugging Face و GitHub واعمل جداد.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="mk" style="background:#2a2f3a;color:#fff">انسخ لينك الدخول</button><span id="mko" class="sub"></span></div></div>`;
+  $('#mk').onclick = async () => { if (!K.hf() || !K.gh()) { $('#mko').textContent = 'احفظ المفتاحين الأول.'; return; }
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify({ hf: K.hf(), gh: K.gh() })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const link = location.origin + location.pathname + '#/k/' + b;
+    try { if (navigator.share && /Mobi/i.test(navigator.userAgent)) await navigator.share({ url: link }); else await navigator.clipboard.writeText(link); $('#mko').textContent = 'اتنسخ ✓ ابعته لنفسك بس (Saved Messages مثلًا) وافتحه على الموبايل.'; }
+    catch (e) { prompt('انسخ اللينك ده:', link); } };
   $('#save').onclick = async () => { localStorage.setItem('hw_hf', $('#hf').value.trim()); localStorage.setItem('hw_gh', $('#gh').value.trim()); localStorage.removeItem('hw_ds'); DS = '';
     const o = $('#out'); o.innerHTML = 'بيجرّب...'; const res = [];
     try { await ensureDS(); res.push('<span class="ok">Hugging Face ✓</span>'); } catch (e) { res.push('<span style="color:#ffb3b3">Hugging Face ✗ ' + esc(e.message) + '</span>'); }
