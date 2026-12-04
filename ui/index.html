@@ -166,10 +166,11 @@ window.delEp = async id => { if (!confirm('متأكد إنك عايز تمسح �
 async function viewSettings() {
   const s = await api('/settings'); const v = $('#view');
   v.innerHTML = `<header><h1>الإعدادات</h1><p class="sub">الصق المفتاح ودوس "احفظ". المفاتيح بتتحفظ على جهازك بس (data/settings.json)، ومش هي نفس اللي في GitHub Secrets.</p></header>
-  <div class="row"><div class="card col" style="flex:1 1 380px"><h2>الذكاء الاصطناعي (مجاني)</h2>
-    <label class="f">مفتاح Groq — للتفريغ بتوقيت كل كلمة + مخرج احتياطي <input class="in" type="password" autocomplete="off" id="groqKey" value="${esc(s.groqKey)}" placeholder="gsk_..."></label>
+  <div class="card col"><h2>المخرج على جهازك (Ollama) — مجاني ومن غير حدود</h2><div id="oll">بيشوف...</div></div>
+  <div class="row"><div class="card col" style="flex:1 1 380px"><h2>مفاتيح أونلاين (اختياري)</h2>
+    <label class="f">مفتاح Groq — لتفريغ الصوت بتوقيت كل كلمة <input class="in" type="password" autocomplete="off" id="groqKey" value="${esc(s.groqKey)}" placeholder="gsk_..."></label>
     <div style="font-size:13px;color:${s.hasGroq ? 'var(--green)' : '#ffb3b3'}">${s.hasGroq ? 'مفتاح Groq محفوظ ✓' : 'مفيش مفتاح Groq محفوظ'} · من console.groq.com ← API Keys</div>
-    <label class="f">مفتاح Gemini — المخرج الأساسي <input class="in" type="password" autocomplete="off" id="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..."></label>
+    <label class="f">مفتاح Gemini (اختياري — مش متاح في كل البلاد) <input class="in" type="password" autocomplete="off" id="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..."></label>
     <div style="font-size:13px;color:${s.hasGemini ? 'var(--green)' : '#ffb3b3'}">${s.hasGemini ? 'مفتاح Gemini محفوظ ✓' : 'مفيش مفتاح Gemini محفوظ'} · من aistudio.google.com ← Get API key</div>
     <label class="f">مفتاح OpenRouter (اختياري — مخرج احتياطي مجاني) <input class="in" type="password" autocomplete="off" id="openrouterKey" value="${esc(s.openrouterKey)}" placeholder="sk-or-..."></label>
     <div style="font-size:13px;color:var(--mut)">${s.hasOpenrouter ? 'محفوظ ✓ · ' : ''}من openrouter.ai ← Keys ← Create Key</div>
@@ -182,8 +183,17 @@ async function viewSettings() {
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ الإعدادات</button><button class="btn ghost" id="test">جرّب المفاتيح</button><span id="saved" style="color:var(--green)"></span></div><div id="testOut"></div>`;
   const collect = () => { const b = {}; ['groqKey', 'geminiKey', 'openrouterKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); if (!b.groqKey) delete b.groqKey; if (!b.geminiKey) delete b.geminiKey; if (!b.openrouterKey) delete b.openrouterKey; return b; };
   $('#test').onclick = async () => { $('#testOut').innerHTML = '<div class="note">بيحفظ وبيجرّب... (ممكن ياخد 20 ثانية)</div>'; try { await api('/settings', { method: 'POST', body: collect() }); const r = await api('/test-keys', { method: 'POST', body: {} });
-    $('#testOut').innerHTML = `<div class="card col"><div style="font-size:17px"><b>المخرج اللي هيشتغل: ${esc(r.director)}</b></div><div><b>Gemini:</b> ${esc(r.gemini)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.geminiLog ? `<div class="log">${esc(r.geminiLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
+    $('#testOut').innerHTML = `<div class="card col"><div style="font-size:17px"><b>المخرج اللي هيشتغل: ${esc(r.director)}</b></div><div><b>جهازك (Ollama):</b> ${esc(r.ollama)}</div><div><b>OpenRouter:</b> ${esc(r.openrouter)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.ollamaLog ? `<div class="log">${esc(r.ollamaLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
   $('#save').onclick = async () => { await api('/settings', { method: 'POST', body: collect() }); $('#saved').textContent = 'اتحفظ ✓'; viewSettings(); };
+  const oll = async () => { if (!$('#oll')) return; const o = await api('/ollama'); const rec = o.recommended.model; const pl = o.pulls[rec];
+    let h = '';
+    if (!o.running) h = `<div class="note">Ollama مش شغال على جهازك. <b>1)</b> نزّله من <a href="https://ollama.com/download" target="_blank">ollama.com/download</a> وسطّبه (Next ← Install). <b>2)</b> افتح برنامج Ollama مرة. <b>3)</b> ارجع هنا واعمل Refresh للصفحة.</div>`;
+    else if (!o.models.length || (pl && pl.status === 'pulling')) h = `<div>Ollama شغال ✓ ${o.recommended.vram ? '· كارت الشاشة ' + Math.round(o.recommended.vram / 1024) + 'GB' : ''}</div><div style="color:var(--mut);font-size:14px">الموديل المناسب لجهازك: <b>${esc(rec)}</b> (تحميل مرة واحدة، حوالي 5 لـ9 جيجا)</div>`
+      + (pl && pl.status === 'pulling' ? `<div class="bar"><div style="width:${Math.round((pl.pct || 0) * 100)}%"></div></div><div style="font-size:13px;color:var(--mut)">بيحمّل... ${Math.round((pl.pct || 0) * 100)}%</div>` : `<button class="btn" id="pullBtn">نزّل الموديل</button>`) + (pl && pl.status === 'error' ? `<div class="err">${esc(pl.error)}</div>` : '');
+    else h = `<div style="color:var(--green)">المخرج على جهازك جاهز ✓</div><div style="font-size:14px;color:var(--mut)">الموديلات المتسطبة: ${o.models.map(esc).join('، ')}</div>`;
+    $('#oll').innerHTML = h; const b = $('#pullBtn'); if (b) b.onclick = async () => { await api('/ollama/pull', { method: 'POST', body: { model: rec } }); oll(); };
+    if (pl && pl.status === 'pulling') setTimeout(oll, 2000); };
+  oll();
 }
 
 function viewLib() {

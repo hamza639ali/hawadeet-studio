@@ -41,11 +41,20 @@ http.createServer(async (req, res) => {
       ['fps', 'workers', 'shortMin', 'shortMax'].forEach(k => { if (b[k] !== undefined) b[k] = +b[k]; });
       P.saveSettings(b); return send(res, 200, { ok: true });
     }
+    if (parts[1] === 'ollama') {
+      const O = require('./lib/ollama');
+      if (parts[2] === 'pull') { const b = await body(req); const rec = await O.recommended(); const m = b.model || rec.model; O.pull(m); return send(res, 200, { ok: true, model: m }); }
+      const st = await O.status(); const rec = await O.recommended(); return send(res, 200, { ...st, recommended: rec, pulls: O.pulls });
+    }
     if (parts[1] === 'test-keys') {
-      const S = P.getSettings(); const out = {};
-      if (S.geminiKey) { try { const D = require('./lib/director'); const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings: { geminiKey: S.geminiKey, geminiModel: S.geminiModel }, log: m => (out.geminiLog = (out.geminiLog || []).concat(m)) }); out.gemini = r.by === 'Gemini' ? 'شغال ✓' : 'مش شغال ✗'; } catch (e) { out.gemini = 'مش شغال ✗ ' + e.message; } } else out.gemini = 'مفيش مفتاح';
-      if (S.groqKey) { try { const D = require('./lib/director'); const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings: { groqKey: S.groqKey, groqModel: S.groqModel }, log: m => (out.groqLog = (out.groqLog || []).concat(m)) }); out.groq = r.by === 'Groq' ? 'شغال ✓ (تفريغ الصوت + مخرج)' : 'مش شغال ✗'; } catch (e) { out.groq = 'مش شغال ✗ ' + e.message; } } else out.groq = 'مفيش مفتاح';
-      out.director = out.gemini && out.gemini.startsWith('شغال') ? 'Gemini' : (out.groq && out.groq.startsWith('شغال') ? 'Groq' : 'المخرج المدمج');
+      const S = P.getSettings(); const out = {}; const D = require('./lib/director');
+      const tryDir = async (settings, name) => { const logs = []; try { const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings, log: m => logs.push(m) }); return { ok: r.by.includes(name), logs }; } catch (e) { return { ok: false, logs: logs.concat(e.message) }; } };
+      const O = require('./lib/ollama'); const st = await O.status();
+      if (st.running && st.models.length) { const r = await tryDir({ useOllama: true, ollamaModel: S.ollamaModel }, 'Ollama'); out.ollama = r.ok ? 'شغال ✓' : 'مش شغال ✗'; out.ollamaLog = r.logs; }
+      else out.ollama = st.running ? 'Ollama شغال بس مفيش موديل — دوس "نزّل الموديل"' : 'Ollama مش متسطب أو مش شغال';
+      if (S.openrouterKey) { const r = await tryDir({ useOllama: false, openrouterKey: S.openrouterKey, openrouterModel: S.openrouterModel }, 'OpenRouter'); out.openrouter = r.ok ? 'شغال ✓' : 'مش شغال ✗'; } else out.openrouter = 'مفيش مفتاح';
+      if (S.groqKey) { try { const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + S.groqKey } }); out.groq = r.ok ? 'شغال ✓ (لتفريغ الصوت بس)' : 'مش شغال ✗'; } catch (e) { out.groq = 'مش شغال ✗'; } } else out.groq = 'مفيش مفتاح';
+      out.director = out.ollama.startsWith('شغال') ? 'جهازك (Ollama)' : out.openrouter.startsWith('شغال') ? 'OpenRouter' : 'المخرج المدمج (ضعيف)';
       return send(res, 200, out);
     }
     if (parts[1] === 'episodes') {
