@@ -9,6 +9,7 @@ function config() {
     ...c,
     geminiKey: process.env.GEMINI_API_KEY || '',
     groqKey: process.env.GROQ_API_KEY || '',
+    openrouterKey: process.env.OPENROUTER_API_KEY || '',
     githubToken: process.env.GITHUB_TOKEN || ''
   };
 }

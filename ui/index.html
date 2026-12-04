@@ -62,9 +62,10 @@ const fmt = t => { t = Math.max(0, +t || 0); return Math.floor(t / 60) + ':' + S
 const STICK = '<svg width="38" height="50" viewBox="0 0 24 32" fill="none" stroke="#1d1d1f" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="6" r="4.5" fill="#fff"/><path d="M12 10.5v10M12 20.5l-5 9M12 20.5l5 9M5 14l7 1 7-3"/></svg>';
 const STATUS = { queued: ['في الطابور', '#262A33', '#C9CED8'], running: ['شغال', '#1C2A4D', '#8EADFF'], done: ['جاهزة', '#173A2A', '#5BE09A'], error: ['فيها مشكلة', '#3a1717', '#ffb3b3'], stopped: ['اتوقفت', '#262A33', '#C9CED8'] };
 const STEPNAMES = ['تفريغ الصوت', 'المخرج بيكتب المشاهد', 'رندر الحلقة العرضي', 'رندر الشورت الطولي', 'تركيب الصوت والكابشن'];
-const LIBV = { sets: { bedroom: 'أوضة نوم', street: 'شارع', busstop: 'محطة أتوبيس', office: 'مكتب', studio: 'ستوديو', stage: 'منصة (لحظة مهمة)' }, shots: { wide: 'واسعة', medium: 'متوسطة', close: 'قريبة', orbit: 'بتلف' },
+const LIBV = { sets: { bedroom: 'أوضة نوم', living: 'صالة', kitchen: 'مطبخ', cafe: 'كافيه', corridor: 'طرقة', lobby: 'استقبال شركة', office: 'مكتب', postoffice: 'بريد', street: 'شارع', busstop: 'محطة أتوبيس', park: 'جنينة', company: 'قدام شركة', studio: 'ستوديو', stage: 'منصة (لحظة مهمة)', custom: 'مكان مخصوص' }, shots: { wide: 'واسعة', medium: 'متوسطة', close: 'قريبة', orbit: 'بتلف' },
   actions: { idle: 'واقف', talk: 'بيتكلم', wave: 'بيسلّم', walk: 'ماشي', run: 'بيجري', jump: 'فرحان بينط', happy: 'مبسوط', sit: 'قاعد', sleep: 'نايم', shocked: 'مصدوم', sad: 'زعلان', think: 'بيفكر', idea: 'جاتله فكرة', phone: 'بيبص في الموبايل', point: 'بيشاور', fist: 'مصمم', cry: 'بيعيط', angry: 'متعصب' },
-  chars: { karim: 'كريم', sara: 'سارة', boss: 'المدير', kid: 'طفل', friend: 'صاحبه' }, props: { clocks: 'منبهات', confetti: 'كونفيتي', tumbleweed: 'كرة قش', bus: 'أتوبيس', rain: 'مطر' } };
+  chars: { karim: 'كريم', sara: 'سارة', boss: 'المدير', kid: 'طفل', friend: 'صاحبه' }, props: { clocks: 'منبهات', confetti: 'كونفيتي', tumbleweed: 'كرة قش', bus: 'أتوبيس', rain: 'مطر' },
+  objects: { table: 'ترابيزة', chair: 'كرسي', sofa: 'كنبة', bed: 'سرير', wardrobe: 'دولاب', door: 'باب', window: 'شباك', lamp: 'أباجورة', computer: 'كمبيوتر', desk: 'مكتب', tv: 'تلفزيون', fridge: 'تلاجة', stove: 'بوتاجاز', counter: 'كاونتر', shelf: 'رف', plant: 'زرعة', tree: 'شجرة', bench: 'بنش', car: 'عربية', bus: 'أتوبيس', streetlamp: 'عمود نور', mailbox: 'صندوق بريد', box: 'كرتونة', rug: 'سجادة', mirror: 'مراية', wallclock: 'ساعة حيطة', painting: 'لوحة', stairs: 'سلم', building: 'عمارة', fence: 'سور', trashcan: 'سلة زبالة', elevator: 'أسانسير', reception: 'استقبال', cup: 'كوباية', balloon: 'بالونة', cake: 'تورتة', phone: 'موبايل', sign: 'يافطة' } };
 let timer = null;
 
 function route() {
@@ -150,7 +151,7 @@ function sceneCard(sc, i, ep) {
   return `<div class="scene"><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut)"><span>مشهد ${i + 1}${sc.start < ep.shortEnd ? ' · <span style="color:#FFD45C">في الشورت</span>' : ''}</span><span>${fmt(sc.start)} – ${fmt(sc.end)}</span></div>
     <div style="font-size:13px;color:var(--mut2)">« ${esc(cap || '—')} »</div>
     <div class="grid2"><select onchange="ed(${i},'set',this.value)">${opts(LIBV.sets, sc.set)}</select><select onchange="ed(${i},'shot',this.value)">${opts(LIBV.shots, sc.shot)}</select>
-    <select onchange="ed(${i},'time',this.value)">${opts({ day: 'نهار', night: 'ليل' }, sc.time)}</select><select onchange="ed(${i},'prop',this.value)"><option value="">من غير إكسسوار</option>${opts(LIBV.props, (sc.props || [])[0])}</select></div>
+    <select onchange="ed(${i},'time',this.value)">${opts({ day: 'نهار', night: 'ليل', sunset: 'غروب', dark: 'ضلمة' }, sc.time)}</select><select onchange="ed(${i},'prop',this.value)"><option value="">من غير إكسسوار</option>${opts(LIBV.props, (sc.props || [])[0])}</select></div>
     ${sc.chars.map((c, j) => `<div class="grid2"><select onchange="edc(${i},${j},'id',this.value)">${opts(LIBV.chars, c.id)}</select><select onchange="edc(${i},${j},'action',this.value)">${opts(LIBV.actions, c.action)}</select></div>`).join('')}</div>`;
 }
 function dirty() { const b = $('#rr'); if (b) b.disabled = false; }
@@ -170,6 +171,8 @@ async function viewSettings() {
     <div style="font-size:13px;color:${s.hasGroq ? 'var(--green)' : '#ffb3b3'}">${s.hasGroq ? 'مفتاح Groq محفوظ ✓' : 'مفيش مفتاح Groq محفوظ'} · من console.groq.com ← API Keys</div>
     <label class="f">مفتاح Gemini — المخرج الأساسي <input class="in" type="password" autocomplete="off" id="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..."></label>
     <div style="font-size:13px;color:${s.hasGemini ? 'var(--green)' : '#ffb3b3'}">${s.hasGemini ? 'مفتاح Gemini محفوظ ✓' : 'مفيش مفتاح Gemini محفوظ'} · من aistudio.google.com ← Get API key</div>
+    <label class="f">مفتاح OpenRouter (اختياري — مخرج احتياطي مجاني) <input class="in" type="password" autocomplete="off" id="openrouterKey" value="${esc(s.openrouterKey)}" placeholder="sk-or-..."></label>
+    <div style="font-size:13px;color:var(--mut)">${s.hasOpenrouter ? 'محفوظ ✓ · ' : ''}من openrouter.ai ← Keys ← Create Key</div>
     <div class="grid2"><label class="f">موديل Gemini (auto = يختار لوحده)<input class="in" id="geminiModel" value="${esc(s.geminiModel)}"></label><label class="f">موديل Groq<input class="in" id="groqModel" value="${esc(s.groqModel)}"></label></div>
     <label class="f">لغة الصوت<select class="in" id="lang">${opts({ ar: 'عربي', en: 'English' }, s.lang)}</select></label></div>
   <div class="card col" style="flex:1 1 380px"><h2>الفيديو</h2>
@@ -177,7 +180,7 @@ async function viewSettings() {
     <label class="f">أجزاء الرندر مع بعض (0 = أوتوماتيك)<input class="in" id="workers" type="number" min="0" max="12" value="${s.workers}"></label><label class="f">لون الكلمة اللي بتتقال<input class="in" id="capColor" type="color" value="${esc(s.capColor)}" style="height:46px;padding:4px"></label></div>
     <h2 style="margin-top:6px">الشورت</h2><div class="grid2"><label class="f">أقل مدة (ثانية)<input class="in" id="shortMin" type="number" value="${s.shortMin}"></label><label class="f">أقصى مدة (ثانية)<input class="in" id="shortMax" type="number" value="${s.shortMax}"></label></div></div></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ الإعدادات</button><button class="btn ghost" id="test">جرّب المفاتيح</button><span id="saved" style="color:var(--green)"></span></div><div id="testOut"></div>`;
-  const collect = () => { const b = {}; ['groqKey', 'geminiKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); if (!b.groqKey) delete b.groqKey; if (!b.geminiKey) delete b.geminiKey; return b; };
+  const collect = () => { const b = {}; ['groqKey', 'geminiKey', 'openrouterKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); if (!b.groqKey) delete b.groqKey; if (!b.geminiKey) delete b.geminiKey; if (!b.openrouterKey) delete b.openrouterKey; return b; };
   $('#test').onclick = async () => { $('#testOut').innerHTML = '<div class="note">بيحفظ وبيجرّب... (ممكن ياخد 20 ثانية)</div>'; try { await api('/settings', { method: 'POST', body: collect() }); const r = await api('/test-keys', { method: 'POST', body: {} });
     $('#testOut').innerHTML = `<div class="card col"><div style="font-size:17px"><b>المخرج اللي هيشتغل: ${esc(r.director)}</b></div><div><b>Gemini:</b> ${esc(r.gemini)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.geminiLog ? `<div class="log">${esc(r.geminiLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
   $('#save').onclick = async () => { await api('/settings', { method: 'POST', body: collect() }); $('#saved').textContent = 'اتحفظ ✓'; viewSettings(); };
@@ -186,7 +189,7 @@ async function viewSettings() {
 function viewLib() {
   const sec = (t, m) => `<div class="card col"><h2>${t}</h2><div style="display:flex;flex-wrap:wrap;gap:8px">${Object.values(m).map(x => `<span class="chip">${x}</span>`).join('')}</div></div>`;
   $('#view').innerHTML = `<header><h1>المكتبة</h1><p class="sub">ده كل اللي المخرج يقدر يستخدمه دلوقتي. كل ما المكتبة تكبر، الحواديت تبقى أغنى.</p></header>
-    ${sec('الأماكن', LIBV.sets)}${sec('الشخصيات', LIBV.chars)}${sec('الحركات', LIBV.actions)}${sec('الإكسسوارات', LIBV.props)}${sec('الكاميرا', LIBV.shots)}`;
+    ${sec('الأماكن', LIBV.sets)}${sec('العناصر اللي المخرج بيرسم بيها المشهد', LIBV.objects)}${sec('الشخصيات', LIBV.chars)}${sec('الحركات', LIBV.actions)}${sec('الإكسسوارات', LIBV.props)}${sec('الكاميرا', LIBV.shots)}`;
 }
 route();
 </script>

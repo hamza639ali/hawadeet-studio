@@ -36,8 +36,8 @@ http.createServer(async (req, res) => {
     if (parts[0] === 'files' && safeId(parts[1]) && parts[2] && !parts[2].includes('..')) return serveFile(req, res, path.join(P.dir(parts[1]), path.basename(parts[2])));
     if (parts[0] !== 'api') return send(res, 404, { error: 'مش موجود' });
     if (parts[1] === 'settings') {
-      if (req.method === 'GET') { const s = P.getSettings(); return send(res, 200, { ...s, groqKey: s.groqKey ? '••••' + s.groqKey.slice(-4) : '', geminiKey: s.geminiKey ? '••••' + s.geminiKey.slice(-4) : '', hasGroq: !!s.groqKey, hasGemini: !!s.geminiKey }); }
-      const b = await body(req); ['groqKey', 'geminiKey'].forEach(k => { if (typeof b[k] !== 'string' || !b[k].trim() || b[k].startsWith('••••')) delete b[k]; else b[k] = b[k].trim(); });
+      if (req.method === 'GET') { const s = P.getSettings(); return send(res, 200, { ...s, groqKey: s.groqKey ? '••••' + s.groqKey.slice(-4) : '', geminiKey: s.geminiKey ? '••••' + s.geminiKey.slice(-4) : '', openrouterKey: s.openrouterKey ? '••••' + s.openrouterKey.slice(-4) : '', hasGroq: !!s.groqKey, hasGemini: !!s.geminiKey, hasOpenrouter: !!s.openrouterKey }); }
+      const b = await body(req); ['groqKey', 'geminiKey', 'openrouterKey'].forEach(k => { if (typeof b[k] !== 'string' || !b[k].trim() || b[k].startsWith('••••')) delete b[k]; else b[k] = b[k].trim(); });
       ['fps', 'workers', 'shortMin', 'shortMax'].forEach(k => { if (b[k] !== undefined) b[k] = +b[k]; });
       P.saveSettings(b); return send(res, 200, { ok: true });
     }

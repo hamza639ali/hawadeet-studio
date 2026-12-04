@@ -220,7 +220,7 @@ function clock3d(p,r,h,m,o={}){push(M4.mul(M4.T(...p),M4.mul(M4.RY(o.yaw||0),M4.
 // bedroom layout: back wall z=-2, bed head at x=-1.6
 function bedroom(night,o={}){
  const day=1-night;
- LIGHT={dir:[-.45,-1,-.55],col:sc(lin(mixHex('#5a6fb0','#fff1dc',day)),lerp(.9,2.2,day)),sky:sc(lin(mixHex('#3d4a7a','#cfd8e6',day)),lerp(.55,.75,day)),
+ LIGHT={dir:[-.45,-1,-.55],col:sc(lin(mixHex('#6a7fc0','#fff1dc',day)),lerp(1.25,2.2,day)),sky:sc(lin(mixHex('#3d4a7a','#cfd8e6',day)),lerp(.55,.75,day)),
   gnd:sc(lin(mixHex('#2a2840','#b9a68c',day)),.5),center:[0,1,-.5],size:5.5};
  BG=lin(mixHex('#3a4066','#efe7d8',day)).map(v=>Math.pow(v,1/2.2));
  box([0,-.05,0],[16,.1,12],mixHex('#7d7083','#d2b48c',day),{spec:.15});
@@ -337,8 +337,116 @@ const SHOTS = ['wide', 'medium', 'close', 'orbit'];
 function walkP(p, ex = {}) { const th = Math.sin(p) * .45; return Object.assign({ mode: 'side', lean: .04, dy: Math.abs(Math.sin(p)) * .025,
   ll: [th, -.5 * Math.max(0, Math.sin(p + 1.7))], rl: [-th, -.5 * Math.max(0, Math.sin(p + 1.7 + PI))], la: [-th * .8, .4], ra: [th * .8, .4], face: 'normal' }, ex); }
 
+// ================= SCENE COMPOSER: places, objects, light, camera moves =================
+// The AI director can build any scene: pick a place (or "custom"), colors, time of day,
+// and drop objects from OBJ at x (-4..4, left/right) and z (-2..2.5, back/front).
+function lightFor(time, indoor, center, size) {
+  const T = {
+    day: { col: ['#fff1dc', 2.1], sky: ['#cfd8e6', .72], gnd: ['#b9a68c', .5], dir: [-.45, -1, -.55], bg: '#efe7d8' },
+    night: { col: ['#8fa3e6', 1.3], sky: ['#4d5a8a', .7], gnd: ['#2a2840', .4], dir: [-.45, -1, -.55], bg: '#1f2b55' },
+    sunset: { col: ['#ffb27a', 2.0], sky: ['#ffd0a8', .62], gnd: ['#a0705a', .45], dir: [-.9, -.6, -.4], bg: '#f6b48a' },
+    dark: { col: ['#ffcf8a', .8], sky: ['#2a2a3a', .35], gnd: ['#1a1a22', .3], dir: [-.3, -1, -.4], bg: '#14141c' }
+  }[time] || null;
+  const t = T || { col: ['#fff1dc', 2.1], sky: ['#cfd8e6', .72], gnd: ['#b9a68c', .5], dir: [-.45, -1, -.55], bg: '#efe7d8' };
+  LIGHT = { dir: t.dir, col: sc(lin(t.col[0]), t.col[1]), sky: sc(lin(t.sky[0]), t.sky[1]), gnd: sc(lin(t.gnd[0]), t.gnd[1]), center: center || [0, 1, -.5], size: size || 6 };
+  if (!indoor) { LIGHT.fog = lin(t.bg); LIGHT.fogD = 14; }
+  BG = hex(t.bg);
+  return t;
+}
+const SKY = { day: '#bfe0ff', night: '#1f2b55', sunset: '#ffb98a', dark: '#141a33' };
+function roomEnv(s) {
+  const time = s.time || 'day'; lightFor(time, true);
+  const wall = s.wall || '#EDE6D6', floor = s.floor || '#D2B48C';
+  const dim = time === 'night' || time === 'dark' ? .55 : 1;
+  const tint = h => { const c = hex(h); return [c[0] * dim, c[1] * dim, c[2] * dim]; };
+  box([0, -.05, 0], [18, .1, 12], tint(floor), { spec: .15 });
+  box([0, 2.6, -2.05], [18, 5.2, .1], tint(wall), { spec: .05 });
+  box([-5.2, 2.6, 0], [.1, 5.2, 12], tint(wall), { spec: .05 });
+  box([0, .08, -2.0], [18, .16, .06], tint('#ffffff'), { spec: .2 });
+  if (s.window !== false) { windowObj(1.9, 1.75, -1.98, time); }
+}
+function windowObj(x, y, z, time) {
+  quad([x, y, z], 1.4, 1.1, SKY[time] || SKY.day, { unlit: 1 });
+  if (time === 'night' || time === 'dark') sphere([x + .35, y + .25, z + .01], .1, '#fff4cf', { unlit: 1 });
+  if (time === 'day') sphere([x - .3, y + .2, z + .01], .14, '#FFD84D', { unlit: 1 });
+  [[0, .58, 1.56, .08], [0, -.58, 1.56, .08], [0, 0, 1.5, .04]].forEach(b => box([x + b[0], y + b[1], z + .03], [b[2], b[3], .08], '#ffffff', { spec: .3 }));
+  [[-.74, 0], [.74, 0], [0, 0]].forEach((b, i) => box([x + b[0], y, z + .03], [i == 2 ? .04 : .08, 1.24, .08], '#ffffff', { spec: .3 }));
+}
+function outdoorEnv(s, ground) {
+  const time = s.time || 'day'; const t = lightFor(time, false, [0, 0, 0], 7);
+  BG = hex(SKY[time] || SKY.day); LIGHT.fog = lin(SKY[time] || SKY.day);
+  box([0, -.05, 0], [90, .1, 60], ground || '#7cc47a', { spec: .05 });
+  return t;
+}
+const PLACES = {
+  living: s => { roomEnv({ wall: '#E8DCCB', floor: '#B98B5E', ...s }); OBJ.sofa(-.2, -1.35, 0, 1, '#4D7CFF'); OBJ.rug(0, .3, 0, 1.2, '#E98A7A'); OBJ.tv(2.6, -1.2, -.5, 1); OBJ.lamp(-2.4, -1.5, 0, 1); OBJ.painting(-.2, -1.98, 0, 1); OBJ.plant(-3.6, -1.4, 0, 1); },
+  kitchen: s => { roomEnv({ wall: '#DDEBE3', floor: '#E9E4DA', ...s }); OBJ.counter(-1.6, -1.6, 0, 1); OBJ.fridge(-3.3, -1.55, 0, 1); OBJ.stove(-.4, -1.6, 0, 1); OBJ.table(1.8, .2, 0, 1); OBJ.chair(1.8, .95, PI, 1); OBJ.chair(1.8, -.55, 0, 1); },
+  cafe: s => { roomEnv({ wall: '#F1D7C4', floor: '#8B6A4A', ...s }); OBJ.counter(-2.6, -1.5, 0, 1.2, '#6b4a33'); OBJ.table(1.2, -.2, 0, .8, '#F5F0E6'); OBJ.chair(.5, -.2, PI / 2, 1); OBJ.chair(1.9, -.2, -PI / 2, 1); OBJ.cup(1.2, -.2, 0, 1); OBJ.plant(3.6, -1.4, 0, 1.2); OBJ.lamp(3, -1.5, 0, 1); },
+  corridor: s => { roomEnv({ wall: '#E3E7EE', floor: '#B9BEC8', window: false, ...s }); [-3, 0, 3].forEach((x, i) => OBJ.door(x, -1.98, 0, 1, ['#8c6a4a', '#4D7CFF', '#8c6a4a'][i])); OBJ.plant(-1.5, -1.6, 0, .9); OBJ.wallclock(1.5, -1.95, 0, 1); },
+  lobby: s => { roomEnv({ wall: '#EEF1F5', floor: '#D7DCE3', ...s }); OBJ.reception(-1.8, -1.0, 0, 1); OBJ.elevator(2.2, -1.98, 0, 1); OBJ.plant(-3.8, -1.5, 0, 1.3); OBJ.plant(3.9, -1.5, 0, 1.3); OBJ.sofa(1.0, .9, PI, .8, '#3a3f4a'); },
+  postoffice: s => { roomEnv({ wall: '#F3E6C9', floor: '#C9B78F', ...s }); OBJ.counter(0, -1.3, 0, 1.4, '#C0392B'); OBJ.mailbox(-3, -1.2, 0, 1); OBJ.box(2.6, -1.5, 0, 1); OBJ.box(3.1, -1.4, .4, .7); OBJ.wallclock(0, -1.95, 0, 1); },
+  park: s => { outdoorEnv(s, '#7cc47a'); box([0, .003, .6], [90, .01, 1.6], '#e6d9b8', { cast: false, spec: 0 }); [-4.5, -1.8, 2.6, 5.5].forEach((x, i) => OBJ.tree(x, -2.2 - (i % 2) * .8, 0, 1 + (i % 2) * .3)); OBJ.bench(1, -1.1, 0, 1); OBJ.streetlamp(-.6, -1.2, 0, 1); OBJ.fence(0, -3.6, 0, 1); },
+  company: s => { street({ cx: 0, sky: SKY[s.time || 'day'] }); if (s.time && s.time !== 'day') lightFor(s.time, false, [0, 0, 0], 7); OBJ.building(0, -3.4, 0, 1.4, '#9fb6d6'); OBJ.plant(-1.6, -1.6, 0, 1.2); OBJ.plant(1.6, -1.6, 0, 1.2); },
+  custom: s => { if (s.outdoor) outdoorEnv(s, s.floor || '#7cc47a'); else roomEnv(s); }
+};
+// ---------- object library (each drawn at local origin, floor y=0, facing +z) ----------
+const OBJ = {};
+function defObj(name, fn) { OBJ[name] = (x, z, rot, s, color, g) => { push(M4.mul(M4.T(x, g || 0, z), M4.mul(M4.RY(rot || 0), M4.S(s || 1, s || 1, s || 1)))); fn(color); pop2(); }; }
+const WOOD = '#B9895A', DARK = '#3a3f4a';
+defObj('table', c => { box([0, .74, 0], [1.3, .06, .8], c || WOOD, { r: .03, spec: .3 }); [[-.58, -.33], [.58, -.33], [-.58, .33], [.58, .33]].forEach(p => box([p[0], .36, p[1]], [.06, .72, .06], '#7a5534')); });
+defObj('chair', c => { box([0, .46, 0], [.48, .06, .48], c || WOOD, { r: .02 }); box([0, .78, -.22], [.48, .6, .05], c || WOOD, { r: .02 }); [[-.2, -.2], [.2, -.2], [-.2, .2], [.2, .2]].forEach(p => box([p[0], .22, p[1]], [.05, .44, .05], '#5a4030')); });
+defObj('sofa', c => { const k = c || '#4D7CFF'; box([0, .28, 0], [2.1, .36, .85], k, { r: .08, spec: .2 }); box([0, .68, -.33], [2.1, .55, .22], k, { r: .08 }); [-1, 1].forEach(g => box([g * .98, .5, 0], [.2, .45, .85], k, { r: .08 })); [-.5, .5].forEach(x => box([x, .5, .05], [.92, .12, .7], k, { r: .06 })); });
+defObj('bed', c => { box([0, .3, 0], [2.6, .25, 1.35], WOOD, { r: .05 }); box([0, .5, 0], [2.5, .2, 1.3], '#ffffff', { r: .08 }); box([-1.32, .6, 0], [.12, 1.2, 1.4], WOOD, { r: .05 }); box([-1, .66, 0], [.5, .16, .95], '#ffffff', { r: .07 }); box([.45, .63, 0], [1.6, .2, 1.36], c || C.blue, { r: .08 }); });
+defObj('wardrobe', c => { box([0, 1.0, 0], [1.2, 2.0, .6], c || WOOD, { r: .04, spec: .25 }); box([0, 1.0, .305], [.02, 1.9, .01], '#6b4a33'); [-.1, .1].forEach(x => sphere([x, 1.0, .32], .03, '#d4b06a', { spec: .9 })); });
+defObj('door', c => { box([0, 1.05, 0], [1.0, 2.1, .08], '#ffffff', { r: .02 }); box([0, 1.02, .04], [.86, 2.0, .06], c || '#8c6a4a', { r: .02, spec: .3 }); sphere([.32, 1.0, .1], .04, '#d4b06a', { spec: .9 }); });
+defObj('window', c => windowObj(0, 1.75, 0, c || 'day'));
+defObj('lamp', c => { cyl([0, .03, 0], .2, .06, DARK); cyl([0, .8, 0], .025, 1.5, DARK); cyl([0, 1.6, 0], .25, .3, c || '#F5E6C8', { spec: .1 }); sphere([0, 1.5, 0], .08, '#FFE7A0', { unlit: 1 }); });
+defObj('computer', c => { box([0, .3, 0], [.7, .42, .04], '#202024', { r: .02, spec: .7 }); quad([0, .3, .023], .62, .34, c || '#9fd0ff', { unlit: 1 }); tube([0, .05, -.02], [0, .1, -.02], .03, '#202024'); box([0, .01, .25], [.5, .02, .16], '#d8d8de', { r: .01 }); });
+defObj('desk', c => { box([0, .74, 0], [1.6, .07, .75], c || WOOD, { r: .03, spec: .3 }); [-1, 1].forEach(g => box([g * .72, .37, 0], [.08, .74, .68], '#7a5534')); OBJ.computer(.2, -.1, 0, 1, null, .78); OBJ.cup(-.5, .1, 0, 1, null, .78); });
+defObj('tv', c => { box([0, .3, 0], [1.4, .6, .45], '#6b4a33', { r: .03 }); box([0, 1.05, -.05], [1.6, .9, .06], '#151518', { r: .03, spec: .8 }); quad([0, 1.05, -.018], 1.5, .8, c || '#4a6fb5', { unlit: 1 }); });
+defObj('fridge', c => { box([0, .9, 0], [.75, 1.8, .7], c || '#f4f6f8', { r: .06, spec: .6 }); box([0, 1.25, .355], [.7, .01, .01], '#c8ccd2'); box([.28, 1.0, .37], [.03, .5, .03], '#9aa0a8', { spec: .9 }); });
+defObj('stove', c => { box([0, .45, 0], [.8, .9, .65], c || '#e8e8ec', { r: .03, spec: .5 }); [[-.18, -.14], [.18, -.14], [-.18, .14], [.18, .14]].forEach(p => cyl([p[0], .91, p[1]], .1, .02, '#202024')); box([0, .45, .33], [.6, .35, .01], '#202024'); });
+defObj('counter', c => { box([0, .45, 0], [2.4, .9, .65], c || '#f0ece4', { r: .03 }); box([0, .92, 0], [2.5, .05, .7], '#5a5f6a', { r: .02, spec: .6 }); });
+defObj('shelf', c => { box([0, 1.0, 0], [1.2, 2.0, .35], c || WOOD, { r: .03 }); [.4, .9, 1.4].forEach((y, r) => { box([0, y - .04, .02], [1.1, .04, .32], '#7a5534'); for (let i = 0; i < 7; i++) box([-.48 + i * .15, y + .13, .02], [.1, .3 + rnd(i + r) * .08, .24], [C.red, C.blue, C.yel, C.green, '#9b59b6', '#ffffff', '#e67e22'][(i + r) % 7], { r: .01 }); }); });
+defObj('plant', c => { cyl([0, .2, 0], .2, .4, '#c96f4a'); sphere([0, .7, 0], .38, c || '#6fbf73', { spec: .1 }); sphere([.18, .9, .05], .25, c || '#7fcc80', { spec: .1 }); });
+defObj('tree', c => { cyl([0, .8, 0], .12, 1.6, '#8b6a3d'); sphere([0, 2.0, 0], .85, c || '#6fbf73', { spec: .1 }); sphere([.45, 1.7, .2], .6, c || '#7fcc80', { spec: .1 }); sphere([-.4, 1.8, -.1], .55, c || '#5fb063', { spec: .1 }); });
+defObj('bench', c => { box([0, .48, 0], [1.9, .08, .5], c || WOOD, { r: .03 }); box([0, .83, -.24], [1.9, .35, .06], c || WOOD, { r: .03 }); [-.8, .8].forEach(d => { box([d, .24, .15], [.06, .48, .06], C.ink); box([d, .4, -.2], [.06, .8, .06], C.ink); }); });
+defObj('car', c => { const k = c || C.red; box([0, .55, 0], [3.6, .7, 1.6], k, { r: .25, spec: .7 }); box([.1, 1.1, 0], [2.0, .6, 1.4], k, { r: .25, spec: .7 }); [-1, 1].forEach(g => box([.1, 1.1, g * .71], [1.7, .42, .02], '#bfe3ff', { spec: 1 })); [-1.2, 1.2].forEach(x => [-1, 1].forEach(g => cyl([x, .32, g * .78], .32, .2, C.ink, { rot: M4.RX(PI / 2) }))); sphere([1.8, .6, .5], .1, '#fff8d0', { unlit: 1 }); sphere([1.8, .6, -.5], .1, '#fff8d0', { unlit: 1 }); });
+defObj('bus', c => bus3d(0, 0, 0));
+defObj('streetlamp', c => { cyl([0, 1.5, 0], .06, 3.0, '#555a63', { spec: .6 }); tube([0, 3.0, 0], [.5, 3.1, 0], .05, '#555a63'); sphere([.55, 3.0, 0], .14, '#FFE7A0', { unlit: 1 }); });
+defObj('mailbox', c => { cyl([0, .45, 0], .05, .9, '#555'); box([0, 1.05, 0], [.45, .4, .35], c || '#C0392B', { r: .08, spec: .5 }); box([0, 1.12, .18], [.25, .03, .01], '#202024'); });
+defObj('box', c => { box([0, .25, 0], [.6, .5, .5], c || '#C9A26B', { r: .02 }); box([0, .5, 0], [.62, .02, .1], '#b08a55'); });
+defObj('rug', c => cyl([0, .01, 0], 1.3, .02, c || '#E98A7A', { spec: .05, s: [1, 1, .65] }));
+defObj('mirror', c => { box([0, 1.4, 0], [.7, 1.2, .05], c || '#d4b06a', { r: .05, spec: .6 }); quad([0, 1.4, .03], .58, 1.06, '#cfe6f5', { unlit: 1 }); });
+defObj('wallclock', c => clock3d([0, 2.3, .05], .28, 3, 0, { bells: false, col: c || C.ink }));
+defObj('painting', c => { box([0, 1.85, 0], [1.1, .8, .04], '#6b4a33', { r: .02 }); quad([0, 1.85, .025], .95, .65, c || '#9fd0ff', { unlit: 1 }); sphere([.2, 1.95, .03], .1, C.yel, { unlit: 1 }); });
+defObj('stairs', c => { for (let i = 0; i < 6; i++) box([0, .1 + i * .2, -i * .3], [1.4, .2, .3], c || '#c8ccd2', { spec: .2 }); });
+defObj('building', c => { const k = c || '#E4D9EE'; box([0, 2.2, 0], [5, 4.4, 2], k, { spec: .1 }); for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) box([-2 + i, 1.9 + r * .95, 1.01], [.6, .6, .05], '#a9cdf0', { spec: .9, cast: false }); box([0, .75, 1.02], [1.4, 1.5, .05], '#a9cdf0', { spec: 1 }); box([0, 1.6, 1.05], [1.6, .12, .08], '#ffffff'); });
+defObj('fence', c => { for (let i = -10; i <= 10; i++) box([i * .6, .4, 0], [.08, .8, .08], c || '#ffffff'); [.25, .6].forEach(y => box([0, y, 0], [12.2, .06, .05], c || '#ffffff')); });
+defObj('trashcan', c => { cyl([0, .35, 0], .22, .7, c || '#7f8c8d', { spec: .5 }); cyl([0, .72, 0], .24, .05, '#5f6b6c'); });
+defObj('elevator', c => { box([0, 1.15, 0], [1.4, 2.3, .06], '#b8bec8', { spec: .9 }); box([0, 1.1, .035], [.02, 2.1, .02], '#7f8794'); sphere([.85, 1.1, .05], .05, '#FFC21A', { unlit: 1 }); });
+defObj('reception', c => { box([0, .55, 0], [2.6, 1.1, .7], c || '#2f3640', { r: .05, spec: .4 }); box([0, 1.13, 0], [2.7, .06, .8], '#ffffff', { r: .02 }); box([0, .6, .36], [1.4, .25, .01], C.yel); });
+defObj('cup', c => { cyl([0, .06, 0], .05, .12, c || '#ffffff', { spec: .4 }); });
+defObj('balloon', c => { sphere([0, 1.8, 0], .25, c || C.red, { s: [1, 1.2, 1], spec: .8 }); tube([0, 1.5, 0], [0, .8, 0], .005, '#444', { caps: false }); });
+defObj('cake', c => { cyl([0, .12, 0], .3, .24, c || '#ffd6e0'); cyl([0, .3, 0], .2, .14, '#ffffff'); cyl([0, .45, 0], .015, .14, C.yel); sphere([0, .54, 0], .03, '#ffb000', { unlit: 1 }); });
+defObj('phone', c => { box([0, .02, 0], [.16, .02, .3], '#202024', { r: .02 }); quad([0, .032, 0], .13, .26, '#9fd0ff', { unlit: 1, rot: M4.RX(-PI / 2) }); });
+defObj('sign', c => { cyl([0, 1.1, 0], .04, 2.2, '#6b6b70'); box([0, 2.3, 0], [1.0, .5, .05], c || C.blue, { r: .04 }); });
+defObj('bookshelf', c => OBJ.shelf(0, 0, 0, 1, c));
+defObj('pillow', c => box([0, .1, 0], [.5, .16, .35], c || '#ffffff', { r: .07 }));
+const OBJ_TYPES = Object.keys(OBJ);
+
+const PLACE_INFO = {
+  living: { seat: [-.2, 0, -1.25], seatDy: -.36 }, kitchen: { seat: [1.8, 0, -.55], seatDy: -.36 }, cafe: { seat: [.5, 0, -.2], seatDy: -.36, seatYaw: PI / 2 },
+  corridor: {}, lobby: { seat: [1.0, 0, 1.0], seatDy: -.36, seatYaw: PI }, postoffice: {}, park: { seat: [1, 0, -1.15], seatDy: -.33 }, company: { ground: .12, spots: { center: [0, .12, -.4], left: [-1.6, .12, -.4], right: [1.6, .12, -.4] } }, custom: {}
+};
+function placeSet(name, s) {
+  const inf = PLACE_INFO[name] || {}; const g = inf.ground || 0;
+  return { spots: inf.spots || { center: [0, g, .6], left: [-1.3, g, .7], right: [1.3, g, .6] }, seat: inf.seat || [0, g, -.1], seatDy: inf.seatDy ?? -.36, seatYaw: inf.seatYaw || 0, stool: !inf.seat, ground: g };
+}
+
 function charPose(c, lt, dur, S, n, sceneProps) {
-  const base = (S.spots[c.pos] || S.spots.center).slice();
+  const g0 = (S.spots.center || [0, 0, 0])[1];
+  const base = (c.x != null && isFinite(c.x)) ? [clamp(+c.x, -4.2, 4.2), g0, clamp(c.z != null ? +c.z : .5, -1.6, 2.2)] : (S.spots[c.pos] || S.spots.center).slice();
   let pos = base, yaw = n > 1 ? (c.pos === 'left' ? .45 : c.pos === 'right' ? -.45 : 0) : 0, rot = null;
   const look = Object.assign({}, CHARS[c.id] || CHARS.karim);
   const f = c.face; let P = { ...STAND, face: f || 'normal' }; const t = lt; const icon = [];
@@ -346,13 +454,13 @@ function charPose(c, lt, dur, S, n, sceneProps) {
     case 'talk': P = { ...STAND, face: f || 'talk', talkOpen: Math.sin(t * 15) > 0, la: [.35 + Math.sin(t * 3) * .12, -.4 - Math.sin(t * 3.3) * .3, .5], ra: [.4 + Math.sin(t * 2.5 + 1) * .2, -.7 + Math.sin(t * 2.7) * .4, .6] }; break;
     case 'wave': P = { ...STAND, face: f || 'happy', ra: [2.55 + Math.sin(t * 12) * .35, .45, .2] }; break;
     case 'walk': case 'run': {
-      const to = (S.spots[c.to] || (c.pos === 'right' ? S.spots.left : S.spots.right)); const run = c.action === 'run';
+      const to = Array.isArray(c.to) ? [clamp(+c.to[0] || 0, -6, 6), g0, clamp(+c.to[1] || .5, -1.6, 2.5)] : (S.spots[c.to] || (base[0] > 0 ? S.spots.left : S.spots.right)); const run = c.action === 'run';
       const p = clamp(lt / Math.max(.6, dur * .85)); pos = l3(base, to, run ? p : eInOut(p)); const dx = to[0] - base[0], dz = to[2] - base[2];
       if (p >= 1) { P = { ...STAND, face: f || 'normal' }; yaw = 0; } else { yaw = Math.atan2(dx, dz); P = run ? runP(t * 16, { face: f || 'determined' }) : walkP(t * 8, { face: f || 'normal' }); }
       if (run && p < 1) sceneProps.dust = add(pos, [0, .05, 0]); break; }
     case 'jump': P = { ...STAND, face: f || 'happy', la: [2.6 + Math.sin(t * 16) * .15, .3], ra: [2.6 + Math.sin(t * 16 + 1) * .15, .3], dy: Math.abs(Math.sin(t * 7)) * .18 }; break;
     case 'happy': P = { ...STAND, face: f || 'happy', dy: Math.abs(Math.sin(t * 4)) * .04, la: [.5, .2], ra: [.5, .2] }; break;
-    case 'sit': pos = S.seat.slice(); yaw = 0; P = { mode: 'side', dy: S.seatDy, ll: [1.5, -1.45], rl: [1.4, -1.4], la: [.2, .4], ra: [.4, .8], lean: .05, face: f || 'normal' };
+    case 'sit': pos = (c.x != null ? [base[0], base[1], base[2]] : S.seat.slice()); yaw = c.x != null ? 0 : (S.seatYaw || 0); P = { mode: 'side', dy: S.seatDy, ll: [1.5, -1.45], rl: [1.4, -1.4], la: [.2, .4], ra: [.4, .8], lean: .05, face: f || 'normal' };
       if (S.stool) sceneProps.stool = true; break;
     case 'sleep': if (S.bed) pos = S.bed.slice(); else pos = [base[0] + .9, base[1] + .07, base[2]]; rot = M4.RZ(PI / 2); yaw = 0;
       P = { ...STAND, face: 'sleep', la: [.15, 0], ra: [.15, 0], ll: [.06, 0], rl: [.06, 0] }; icon.push('zzz'); if (S.bed) sceneProps.inBed = true; break;
@@ -370,6 +478,8 @@ function charPose(c, lt, dur, S, n, sceneProps) {
   if (P.mode !== 'side' && c.action !== 'sleep' && n === 1 && yaw === 0) yaw = .12;
   Object.assign(P, { tie: look.tie, tieCol: look.tieCol, hair: look.hair, skirt: look.skirt, mustache: look.mustache, glasses: look.glasses, cap: look.cap, bag: c.bag });
   if (c.icon) icon.push(c.icon);
+  const moving = (c.action === 'walk' || c.action === 'run') && P.mode === 'side';
+  if (!moving && c.action !== 'sleep' && c.facing) { const F = { camera: 0, left: -PI / 2, right: PI / 2, back: PI, other: yaw }; if (F[c.facing] != null) yaw = F[c.facing]; }
   return { pos, yaw, rot, P, s: look.s || 1, icon };
 }
 
@@ -393,7 +503,12 @@ function iconDraw(kind, p, t) {
 function renderScene(t) {
   const s = sceneAt(t); if (!s) { studio('#EEE7DA'); setCam([0, 1.5, 7], [0, 1, 0], 32); return; }
   const lt = t - s.start, dur = Math.max(.3, s.end - s.start);
-  const S = SETS[s.set] || SETS.studio; S.draw(s, lt);
+  let S;
+  if (SETS[s.set]) { S = SETS[s.set]; S.draw(s, lt); }
+  else if (PLACES[s.set]) { S = placeSet(s.set, s); PLACES[s.set](s); }
+  else { S = SETS.studio; S.draw(s, lt); }
+  if (s.time === 'sunset' || s.time === 'dark') { if (SETS[s.set]) { const keep = BG2D; lightFor(s.time, !['street', 'busstop', 'company', 'park'].includes(s.set)); BG2D = keep; } }
+  (s.objects || []).slice(0, 14).forEach(o => { const f = OBJ[o.type]; if (f) f(clamp(+o.x || 0, -6, 6), clamp(+o.z || 0, -3, 3), (+o.rot || 0) * PI / 180, clamp(+o.s || 1, .3, 3), o.color, (S.spots.center || [0, 0, 0])[1]); });
   const chars = (s.chars && s.chars.length ? s.chars : [{ id: 'karim', action: 'idle' }]).slice(0, 3);
   const n = chars.length; const autoPos = n === 1 ? ['center'] : n === 2 ? ['left', 'right'] : ['left', 'center', 'right'];
   const props = {}; const drawn = [];
@@ -421,10 +536,11 @@ function renderScene(t) {
   const HV = { wide: [7.6, 32, 7.2, 54], medium: [5.0, 30, 4.9, 52], close: [2.5, 28, 2.4, 46], orbit: [6.2, 32, 6.0, 52] }[shot];
   let d = VERT ? HV[2] : HV[0]; const fov = VERT ? HV[3] : HV[1];
   if (n > 1 && shot !== 'close') d *= VERT ? 1.25 : 1.05;
-  const push = (1 - .07 * clamp(lt / dur)) * (1 + .06 * (1 - eOut(prog(lt, 0, .4))));
+  const mv = s.move || (shot === 'orbit' ? 'orbit' : 'push'); const pp = clamp(lt / dur);
+  const push = (mv === 'pull' ? (.9 + .14 * pp) : mv === 'static' ? 1 : (1 - .08 * pp)) * (1 + .06 * (1 - eOut(prog(lt, 0, .4))));
   d *= push; const tgt = shot === 'close' ? add(head, [0, -.08, 0]) : (VERT ? add(mid, [0, .15, 0]) : mid);
-  const ang = shot === 'orbit' ? -.5 + lt * .3 : (s.angle != null ? s.angle : .12);
-  const elev = shot === 'close' ? .06 : .2;
+  const ang = (shot === 'orbit' || mv === 'orbit') ? -.5 + lt * .3 : mv === 'pan' ? lerp(-.4, .4, eInOut(pp)) : (s.angle != null ? +s.angle : .12);
+  const elev = mv === 'low' ? -.02 : mv === 'high' ? .6 : shot === 'close' ? .06 : .2;
   setCam(add(tgt, [Math.sin(ang) * d, d * elev, Math.cos(ang) * d]), tgt, fov);
   ov(() => { drawn.forEach(dd => dd.r.icon.forEach(ic => iconDraw(ic, proj(dd.k.top), lt))); });
   if (s.label) ov(() => tag(s.label, W / 2, VERT ? 300 : 150, pop(lt, .3, .4), 60, C.ink, C.yel));
