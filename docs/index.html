@@ -103,7 +103,8 @@ async function viewList() {
   const v = $('#view'); v.innerHTML = `<header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px"><div><h1>الحلقات</h1><p class="sub">ارفع الفويس أوفر، والاستوديو يطلّع الحلقة العرضي والشورت لوحده.</p></div><a class="btn" href="#/new">+ حلقة جديدة</a></header><div id="list" class="col"><div class="sub">بيحمّل...</div></div>`;
   const draw = async () => {
     try { await ensureDS(); const ids = [];
-      for await (const f of HUB.listFiles({ repo: repo(), accessToken: K.hf(), path: 'episodes', recursive: true })) { const m = String(f.path).match(/^episodes\/([a-z0-9]+)\/state\.json$/); if (m) ids.push(m[1]); }
+      try { for await (const f of HUB.listFiles({ repo: repo(), accessToken: K.hf(), path: 'episodes', recursive: true })) { const m = String(f.path).match(/^episodes\/([a-z0-9]+)\/state\.json$/); if (m) ids.push(m[1]); } }
+      catch (e) { if (!/does not exist|not found|404/i.test(e.message || '')) throw e; }
       const eps = (await Promise.all(ids.map(id => getJSON(`episodes/${id}/state.json`).catch(() => null)))).filter(Boolean).sort((a, b) => (b.created || 0) - (a.created || 0));
       $('#list').innerHTML = eps.length ? eps.map(e => { const st = STATUS[e.status] || STATUS.queued; const run = e.status === 'running';
         return `<div class="ep" onclick="location.hash='#/ep/${e.id}'"><div class="thumb">${STICK}</div><div style="flex:1 1 220px;min-width:0"><div style="font-size:18px;font-weight:700">${esc(e.title)}</div>
