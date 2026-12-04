@@ -42,7 +42,7 @@ function takeFromInbox() {
   let ep = null; try { ep = JSON.parse(fs.readFileSync(epFile, 'utf8')); } catch (e) {}
   const duration = await probeDuration(audio);
   if (mode === 'full' || !ep) {
-    log(`الحلقة: ${title} (${duration.toFixed(1)} ثانية)`);
+    log(`الحلقة: ${process.env.QUIET ? name : title} (${duration.toFixed(1)} ثانية)`);
     const tr = await transcribe({ audio, duration, script, settings: cfg, log });
     const shortEnd = pickShortEnd(tr.captions, tr.silences, duration, cfg.shortMin, cfg.shortMax);
     log(`التفريغ (${tr.source}): ${tr.words.length} كلمة · الشورت لحد ${shortEnd.toFixed(1)} ث`);
@@ -59,5 +59,5 @@ function takeFromInbox() {
     for (let k = 0; k < n; k++) { const f0 = k * step, f1 = Math.min(total, f0 + step); if (f1 > f0) jobs.push({ fmt, k, f0, f1 }); } };
   plan('h', duration, 40); plan('v', ep.shortEnd, 8);
   setOutput('ep', name); setOutput('title', title); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify(jobs));
-  summary(`## ${title}\n- المدة: ${duration.toFixed(1)} ث · الشورت: ${ep.shortEnd.toFixed(1)} ث\n- التفريغ: ${ep.transcribedBy} · المخرج: ${ep.directedBy} · ${ep.scenes.length} مشهد\n- أجزاء الرندر: ${jobs.length}`);
+  if (!process.env.QUIET) summary(`## ${title}\n- المدة: ${duration.toFixed(1)} ث · الشورت: ${ep.shortEnd.toFixed(1)} ث\n- التفريغ: ${ep.transcribedBy} · المخرج: ${ep.directedBy} · ${ep.scenes.length} مشهد\n- أجزاء الرندر: ${jobs.length}`);
 })().catch(e => { console.error('❌ ' + e.message); process.exit(1); });

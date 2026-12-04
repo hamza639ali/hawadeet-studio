@@ -25,6 +25,6 @@ function toSrt(caps) {
   fs.copyFileSync(path.join(dir, 'episode.json'), path.join(final, 'episode.json'));
   ['h_video.mp4', 'v_video.mp4'].forEach(f => { try { fs.unlinkSync(path.join(final, f)); } catch (e) {} });
   fs.readdirSync(final).filter(f => f.startsWith('list_')).forEach(f => fs.unlinkSync(path.join(final, f)));
-  summary(`### ✔ خلصت: ${ep.title}\nالفيديوهات في صفحة **Releases** في المستودع.`);
+  if (!process.env.QUIET) summary(`### ✔ خلصت: ${ep.title}\nالفيديوهات في صفحة **Releases** في المستودع.`);
   console.log('✔ final:', fs.readdirSync(final).join(', '));
 })().catch(e => { console.error('❌ ' + e.message); process.exit(1); });

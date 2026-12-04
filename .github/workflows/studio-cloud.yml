@@ -1,0 +1,121 @@
+name: studio-cloud
+run-name: ep ${{ inputs.id }} ${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      id: { description: 'episode id', required: true }
+      mode: { description: 'full | render', required: true, default: 'full' }
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw
+  HF_TOKEN: ${{ secrets.HF_TOKEN }}
+  EP: ${{ inputs.id }}
+  QUIET: '1'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.prep.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/huggingface/hub/models--Systran--faster-whisper-small, key: whisper-small-v1 }
+      - name: setup
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          npm install --no-audit --no-fund >/dev/null
+          pip install -q huggingface_hub faster-whisper
+          echo "LOCAL_WHISPER=1" >> $GITHUB_ENV
+      - name: pull
+        run: |
+          python scripts/hf_io.py state "$EP" '{"status":"running","step":0,"stepName":"transcribe","error":null}'
+          python scripts/hf_io.py pull "$EP" "episodes/$EP"
+      - name: transcribe + direct
+        id: prep
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          EPISODE: ${{ inputs.id }}
+          MODE: ${{ inputs.mode }}
+          QUIET: '1'
+        run: node scripts/gh-prepare.js
+      - name: save scenes
+        run: |
+          python scripts/hf_io.py push "$EP" "episodes/$EP/episode.json"
+          python scripts/hf_io.py state "$EP" '{"status":"running","step":2,"stepName":"render"}'
+
+  render:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJson(needs.prepare.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with: { path: .pw, key: pw-${{ hashFiles('package.json') }} }
+      - name: setup
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers >/dev/null
+          npm install --no-audit --no-fund >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          pip install -q huggingface_hub
+      - name: render part
+        run: |
+          python scripts/hf_io.py pull "$EP" "episodes/$EP"
+          node scripts/gh-render-chunk.js "$EP" ${{ matrix.job.fmt }} ${{ matrix.job.k }} ${{ matrix.job.f0 }} ${{ matrix.job.f1 }}
+          F=$(ls out/*.mp4); python scripts/hf_io.py push "$EP" "$F" "tmp/$(basename $F)"
+
+  finish:
+    needs: [prepare, render]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: setup
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          npm install --no-audit --no-fund >/dev/null
+          pip install -q huggingface_hub
+      - name: join + publish privately
+        run: |
+          python scripts/hf_io.py state "$EP" '{"status":"running","step":4,"stepName":"mux"}'
+          python scripts/hf_io.py pull "$EP" "episodes/$EP"
+          python scripts/hf_io.py chunks "$EP" out
+          node scripts/gh-finish.js "$EP" out
+          python scripts/hf_io.py final "$EP" final
+          D=$(python -c "import json;e=json.load(open('episodes/$EP/episode.json',encoding='utf-8'));print(json.dumps({'status':'done','step':5,'duration':e['duration'],'shortEnd':e['shortEnd'],'scenes':len(e['scenes']),'finished':1}))")
+          python scripts/hf_io.py state "$EP" "$D"
+
+  failed:
+    needs: [prepare, render, finish]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: |
+          pip install -q huggingface_hub
+          python scripts/hf_io.py state "$EP" '{"status":"error","error":"حصلت مشكلة أثناء الشغل. جرّب تاني، ولو اتكررت ابعت لينك الشغل لـ Claude."}'
