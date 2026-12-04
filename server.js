@@ -41,6 +41,12 @@ http.createServer(async (req, res) => {
       ['fps', 'workers', 'shortMin', 'shortMax'].forEach(k => { if (b[k] !== undefined) b[k] = +b[k]; });
       P.saveSettings(b); return send(res, 200, { ok: true });
     }
+    if (parts[1] === 'test-keys') {
+      const S = P.getSettings(); const out = {};
+      if (S.geminiKey) { try { const D = require('./lib/director'); const r = await D.direct({ captions: [{ s: 0, e: 2, text: 'ده كريم. كريم فرحان.' }], duration: 2, title: 'test', notes: '', shortEnd: 2, settings: { geminiKey: S.geminiKey, geminiModel: S.geminiModel }, log: m => (out.geminiLog = (out.geminiLog || []).concat(m)) }); out.gemini = r.by === 'Gemini' ? 'شغال ✓' : 'مش شغال ✗'; } catch (e) { out.gemini = 'مش شغال ✗ ' + e.message; } } else out.gemini = 'مفيش مفتاح';
+      if (S.groqKey) { try { const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + S.groqKey } }); out.groq = r.ok ? 'شغال ✓' : 'مش شغال ✗ (' + r.status + ')'; } catch (e) { out.groq = 'مش شغال ✗ ' + e.message; } } else out.groq = 'مفيش مفتاح';
+      return send(res, 200, out);
+    }
     if (parts[1] === 'episodes') {
       const id = parts[2];
       if (!id && req.method === 'GET') return send(res, 200, P.listEpisodes());

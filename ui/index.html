@@ -170,13 +170,15 @@ async function viewSettings() {
     <div style="font-size:13px;color:var(--mut)">من console.groq.com ← API Keys (مجاني من غير فيزا)</div>
     <label class="f">مفتاح Gemini — المخرج الأساسي <input class="in" id="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..."></label>
     <div style="font-size:13px;color:var(--mut)">من aistudio.google.com ← Get API key</div>
-    <div class="grid2"><label class="f">موديل Gemini<input class="in" id="geminiModel" value="${esc(s.geminiModel)}"></label><label class="f">موديل Groq<input class="in" id="groqModel" value="${esc(s.groqModel)}"></label></div>
+    <div class="grid2"><label class="f">موديل Gemini (auto = يختار لوحده)<input class="in" id="geminiModel" value="${esc(s.geminiModel)}"></label><label class="f">موديل Groq<input class="in" id="groqModel" value="${esc(s.groqModel)}"></label></div>
     <label class="f">لغة الصوت<select class="in" id="lang">${opts({ ar: 'عربي', en: 'English' }, s.lang)}</select></label></div>
   <div class="card col" style="flex:1 1 380px"><h2>الفيديو</h2>
     <div class="grid2"><label class="f">الجودة<select class="in" id="quality">${opts({ '1080': '1080p', '720': '720p (أسرع)' }, s.quality)}</select></label><label class="f">فريم في الثانية<select class="in" id="fps">${opts({ '30': '30', '24': '24 (أسرع)' }, String(s.fps))}</select></label>
     <label class="f">أجزاء الرندر مع بعض (0 = أوتوماتيك)<input class="in" id="workers" type="number" min="0" max="12" value="${s.workers}"></label><label class="f">لون الكلمة اللي بتتقال<input class="in" id="capColor" type="color" value="${esc(s.capColor)}" style="height:46px;padding:4px"></label></div>
     <h2 style="margin-top:6px">الشورت</h2><div class="grid2"><label class="f">أقل مدة (ثانية)<input class="in" id="shortMin" type="number" value="${s.shortMin}"></label><label class="f">أقصى مدة (ثانية)<input class="in" id="shortMax" type="number" value="${s.shortMax}"></label></div></div></div>
-  <div><button class="btn" id="save">احفظ الإعدادات</button> <span id="saved" style="color:var(--green);margin-right:10px"></span></div>`;
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" id="save">احفظ الإعدادات</button><button class="btn ghost" id="test">جرّب المفاتيح</button><span id="saved" style="color:var(--green)"></span></div><div id="testOut"></div>`;
+  $('#test').onclick = async () => { $('#testOut').innerHTML = '<div class="note">بيجرّب... (ممكن ياخد 20 ثانية)</div>'; try { const r = await api('/test-keys', { method: 'POST', body: {} });
+    $('#testOut').innerHTML = `<div class="card col"><div><b>Gemini:</b> ${esc(r.gemini)}</div><div><b>Groq:</b> ${esc(r.groq)}</div>${r.geminiLog ? `<div class="log">${esc(r.geminiLog.join('\n'))}</div>` : ''}</div>`; } catch (e) { $('#testOut').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
   $('#save').onclick = async () => { const b = {}; ['groqKey', 'geminiKey', 'geminiModel', 'groqModel', 'lang', 'quality', 'fps', 'workers', 'capColor', 'shortMin', 'shortMax'].forEach(k => b[k] = $('#' + k).value.trim()); await api('/settings', { method: 'POST', body: b }); $('#saved').textContent = 'اتحفظ ✓'; };
 }
 

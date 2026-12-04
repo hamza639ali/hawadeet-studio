@@ -5,7 +5,7 @@
   "shortMax": 50,
   "lang": "ar",
   "capColor": "#FFC21A",
-  "geminiModel": "gemini-flash-latest",
+  "geminiModel": "auto",
   "groqModel": "openai/gpt-oss-120b",
   "githubModel": "openai/gpt-4.1-mini",
   "whisperModel": "small",
