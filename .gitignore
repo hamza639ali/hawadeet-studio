@@ -1,4 +1,7 @@
 node_modules/
 data/*
 !data/.gitkeep
+out/
+final/
+.pw/
 .DS_Store

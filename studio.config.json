@@ -1,0 +1,13 @@
+{
+  "quality": "1080",
+  "fps": 30,
+  "shortMin": 40,
+  "shortMax": 50,
+  "lang": "ar",
+  "capColor": "#FFC21A",
+  "geminiModel": "gemini-flash-latest",
+  "groqModel": "openai/gpt-oss-120b",
+  "githubModel": "openai/gpt-4.1-mini",
+  "whisperModel": "small",
+  "framesPerJob": 540
+}

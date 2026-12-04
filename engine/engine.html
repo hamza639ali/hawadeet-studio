@@ -289,7 +289,7 @@ function camLook(e,t,f){setCam(e,t,f);}
 // ================= DATA-DRIVEN EPISODE ENGINE =================
 let EP = { title: '', duration: 1, scenes: [], captions: [] };
 window.loadEpisode = function (ep) { EP = ep; EP.scenes.sort((a, b) => a.start - b.start); return true; };
-window.fontsReady = async function () { try { await document.fonts.ready; } catch (e) {} return true; };
+window.fontsReady = async function () { try { await Promise.race([Promise.all(['900 60px Cairo','700 60px Cairo'].map(f => document.fonts.load(f, 'كريم'))), new Promise(r => setTimeout(r, 8000))]); await document.fonts.ready; } catch (e) {} return true; };
 
 const CHARS = {
   karim: { tie: true, tieCol: C.red },

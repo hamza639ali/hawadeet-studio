@@ -1,0 +1,146 @@
+name: استوديو حواديت 3D
+
+on:
+  push:
+    branches: [main]
+    paths: ['inbox/**']
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: 'اسم فولدر الحلقة جوه episodes'
+        required: true
+      mode:
+        description: 'render = رندر بالمشاهد اللي في episode.json · full = تفريغ وإخراج من الأول'
+        type: choice
+        options: [render, full]
+        default: render
+
+permissions:
+  contents: write
+  models: read
+
+env:
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw
+
+jobs:
+  prepare:
+    name: تفريغ وإخراج
+    runs-on: ubuntu-latest
+    outputs:
+      ep: ${{ steps.prep.outputs.ep }}
+      title: ${{ steps.prep.outputs.title }}
+      jobs: ${{ steps.prep.outputs.jobs }}
+      skip: ${{ steps.prep.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-models-v1
+      - name: تسطيب
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          npm install --no-audit --no-fund
+          pip install -q faster-whisper
+          echo "LOCAL_WHISPER=1" >> $GITHUB_ENV
+      - name: التفريغ والمخرج
+        id: prep
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EPISODE: ${{ github.event.inputs.episode }}
+          MODE: ${{ github.event.inputs.mode || 'full' }}
+        run: node scripts/gh-prepare.js
+      - name: حفظ المشاهد في المستودع
+        if: steps.prep.outputs.skip != 'true'
+        env:
+          TITLE: ${{ steps.prep.outputs.title }}
+        run: |
+          git config user.name "hawadeet-studio-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A episodes inbox
+          git diff --cached --quiet || git commit -m "حلقة: $TITLE [skip ci]"
+          git pull --rebase -q || true
+          git push
+      - uses: actions/upload-artifact@v4
+        if: steps.prep.outputs.skip != 'true'
+        with:
+          name: episode
+          path: episodes/${{ steps.prep.outputs.ep }}/
+          retention-days: 1
+
+  render:
+    name: رندر ${{ matrix.job.fmt == 'h' && 'عرضي' || 'شورت' }} ${{ matrix.job.k }}
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: ${{ fromJson(needs.prepare.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/cache@v4
+        with:
+          path: .pw
+          key: pw-${{ hashFiles('package.json') }}
+      - name: تسطيب
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers >/dev/null
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode
+          path: episodes/${{ needs.prepare.outputs.ep }}/
+      - name: رندر الجزء
+        run: node scripts/gh-render-chunk.js "${{ needs.prepare.outputs.ep }}" ${{ matrix.job.fmt }} ${{ matrix.job.k }} ${{ matrix.job.f0 }} ${{ matrix.job.f1 }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.job.fmt }}-${{ matrix.job.k }}
+          path: out/*.mp4
+          retention-days: 1
+
+  finish:
+    name: تجميع ونشر
+    needs: [prepare, render]
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: تسطيب
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: episode
+          path: episodes/${{ needs.prepare.outputs.ep }}/
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: out
+          merge-multiple: true
+      - name: تجميع الفيديو والصوت
+        run: node scripts/gh-finish.js "${{ needs.prepare.outputs.ep }}" out
+      - name: نشر في Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+          EP: ${{ needs.prepare.outputs.ep }}
+        run: |
+          TAG="ep-${{ github.run_number }}"
+          gh release create "$TAG" final/* --title "$TITLE" \
+            --notes "الحلقة العرضي: horizontal.mp4 · الشورت: short.mp4 · الكابشن: captions.srt · المشاهد: episode.json (فولدر episodes/$EP)"
