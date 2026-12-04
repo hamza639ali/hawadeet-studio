@@ -4,8 +4,13 @@ run-name: ep ${{ inputs.id }} ${{ inputs.mode }}
 on:
   workflow_dispatch:
     inputs:
-      id: { description: 'episode id', required: true }
-      mode: { description: 'full | render', required: true, default: 'full' }
+      id:
+        description: 'episode id'
+        required: true
+      mode:
+        description: 'full | render'
+        required: true
+        default: 'full'
 
 permissions:
   contents: read
@@ -70,7 +75,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - uses: actions/cache@v4
-        with: { path: .pw, key: pw-${{ hashFiles('package.json') }} }
+        with:
+          path: .pw
+          key: pw-${{ hashFiles('package.json') }}
       - name: setup
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg mesa-vulkan-drivers >/dev/null
