@@ -473,7 +473,7 @@ function charPose(c, lt, dur, S, n, sceneProps) {
     case 'fist': { const fp = eBack(prog(t, .2, .35)); P = { ...STAND, face: f || 'determined', ra: [lerp(.3, 2.75, fp), lerp(0, -.8, fp), .15], fist: fp > .5, la: [.45, -.4], ll: [.2, 0], rl: [.2, 0] }; break; }
     case 'cry': P = { mode: 'side', lean: .3, tilt: .35, la: [.9, 2.0], ra: [.9, 2.0], ll: [.1, 0], rl: [-.1, 0], face: 'sad' }; yaw = .2; icon.push('tears'); break;
     case 'angry': P = { ...STAND, face: 'determined', la: [.2, -2.4, .8], ra: [.2, -2.4, .8], dy: Math.abs(Math.sin(t * 20)) * .02 }; icon.push('angry'); break;
-    default: P = { ...STAND, face: f || 'normal', dy: Math.sin(t * 2) * .006, la: [.3 + Math.sin(t * 2) * .03, 0], ra: [.3 - Math.sin(t * 2) * .03, 0] };
+    default: P = { ...STAND, face: f || 'normal', tilt: Math.sin(t * 1.3) * .08, dy: Math.sin(t * 2) * .01, la: [.3 + Math.sin(t * 1.7) * .08, Math.max(0, Math.sin(t * .9)) * -.5, .2], ra: [.3 + Math.sin(t * 1.3 + 1) * .1, Math.max(0, Math.sin(t * .7 + 2)) * -.9, .3] };
   }
   if (P.mode !== 'side' && c.action !== 'sleep' && n === 1 && yaw === 0) yaw = .12;
   Object.assign(P, { tie: look.tie, tieCol: look.tieCol, hair: look.hair, skirt: look.skirt, mustache: look.mustache, glasses: look.glasses, cap: look.cap, bag: c.bag });
