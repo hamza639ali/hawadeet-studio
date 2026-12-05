@@ -43,7 +43,7 @@ jobs:
           echo "LOCAL_WHISPER=1" >> $GITHUB_ENV
       - name: pull
         run: |
-          python scripts/hf_io.py state "$EP" '{"status":"running","step":0,"stepName":"transcribe","error":null}'
+          if [ "${{ inputs.mode }}" != "seo" ]; then python scripts/hf_io.py state "$EP" '{"status":"running","step":0,"stepName":"transcribe","error":null}'; fi
           python scripts/hf_io.py pull "$EP" "episodes/$EP"
       - name: transcribe + direct
         id: prep
@@ -58,7 +58,7 @@ jobs:
       - name: save scenes
         run: |
           if [ -f "episodes/$EP/seo.json" ]; then python scripts/hf_io.py push "$EP" "episodes/$EP/seo.json"; fi
-          if [ "${{ inputs.mode }}" = "seo" ]; then exit 0; fi
+          if [ "${{ inputs.mode }}" = "seo" ]; then python scripts/hf_io.py state "$EP" '{"status":"done","step":5,"finished":1,"error":null}'; exit 0; fi
           python scripts/hf_io.py push "$EP" "episodes/$EP/episode.json"
           python scripts/hf_io.py state "$EP" '{"status":"running","step":2,"stepName":"render"}'
 
