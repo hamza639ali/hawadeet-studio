@@ -7,7 +7,7 @@ SKIP = set((sys.argv[1] if len(sys.argv) > 1 else "").split(",")) - {""}
 SRC = "/tmp/kenney"
 if not os.path.isdir(SRC):
     subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", "https://github.com/shorepine/kenney.git", SRC], check=True)
-    subprocess.run(["git", "-C", SRC, "sparse-checkout", "set", "3d", "LICENSE.txt"], check=True)
+    subprocess.run(["git", "-C", SRC, "sparse-checkout", "set", "3d"], check=True)
 
 def glb_info(path):
     data = open(path, "rb").read()
