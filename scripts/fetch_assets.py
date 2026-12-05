@@ -32,8 +32,10 @@ os.makedirs(OUT, exist_ok=True)
 for slug in PACKS:
     try:
         html = get(f"https://kenney.nl/assets/{slug}").decode("utf-8", "ignore")
-        m = re.findall(r'href="([^"]+\.zip)"', html)
-        if not m: report.append(f"{slug}: no zip link"); continue
+        m = re.findall(r'''["'(=]([^"'()\s<>]*?\.zip)''', html.replace('\\/', '/'))
+        if not m:
+            i = html.lower().find('download'); dbg = re.sub(r'\s+', ' ', html[max(0, i - 300):i + 900]) if i >= 0 else html[:600]
+            report.append(f"{slug}: no zip link :: {dbg}"); continue
         url = m[0] if m[0].startswith("http") else "https://kenney.nl" + m[0]
         z = zipfile.ZipFile(io.BytesIO(get(url))); count = 0
         names = z.namelist()
