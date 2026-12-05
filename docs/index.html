@@ -79,7 +79,19 @@ async function ensureDS() {
   try { await HUB.createRepo({ repo: repo(), accessToken: K.hf(), private: true }); } catch (e) { if (!/exist|409|conflict/i.test(e.message)) throw e; }
   localStorage.setItem('hw_ds', DS); return DS;
 }
-async function getBlob(path) { const r = await HUB.downloadFile({ repo: repo(), path, accessToken: K.hf() }); if (!r) return null; return r instanceof Blob ? r : await r.blob(); }
+const rurl = path => `https://huggingface.co/datasets/${DS}/resolve/main/${path.split('/').map(encodeURIComponent).join('/')}`;
+const hfPage = path => `https://huggingface.co/datasets/${DS}/blob/main/${path}`;
+async function getBlob(path, onProg) {
+  const r = await fetch(rurl(path) + '?t=' + Date.now(), { headers: { Authorization: 'Bearer ' + K.hf() }, cache: 'no-store' });
+  if (r.status === 404) return null; if (!r.ok) throw new Error('Hugging Face ' + r.status + ': ' + (await r.text()).slice(0, 160));
+  if (!onProg || !r.body) return await r.blob();
+  const total = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProg(got, total); }
+  return new Blob(parts, { type: 'video/mp4' }); }
+// direct streaming link (signed CDN url after HF redirect): plays instantly, no full download
+async function streamUrl(path) { const c = new AbortController(); const r = await fetch(rurl(path), { headers: { Authorization: 'Bearer ' + K.hf() }, signal: c.signal });
+  if (!r.ok) throw new Error('Hugging Face ' + r.status); const u = r.url; c.abort(); return u && !u.startsWith('https://huggingface.co/') ? u : null; }
+const mb = n => (n / 1048576).toFixed(1);
 async function getJSON(path) { const b = await getBlob(path); return b ? JSON.parse(await b.text()) : null; }
 async function put(files, title) { await HUB.uploadFiles({ repo: repo(), accessToken: K.hf(), files: files.map(([path, content]) => ({ path, content: content instanceof Blob ? content : new Blob([typeof content === 'string' ? content : JSON.stringify(content, null, 2)]) })), commitTitle: title || 'studio' }); }
 const ready = () => K.hf() && K.gh();
@@ -173,19 +185,29 @@ async function viewEp(id) {
       <div class="card col"><h2>التحميل</h2><button class="btn" id="dlH">تحميل الحلقة العرضي</button><button class="btn" id="dlV">تحميل الشورت</button><button class="btn ghost" id="dlS">ملف الكابشن SRT</button></div></div></div>
       <div class="card col"><h2>تعديل للمخرج</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><input class="in" id="dnotes" style="flex:1 1 280px" placeholder="مثلاً: خلّي القصة كلها بالليل، وكريم يجري أكتر"><button class="btn ghost" id="redir">أعد الإخراج والرندر</button></div></div>
       <section class="col"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h2 style="font-size:20px">اللقطات</h2><button class="btn" id="rr" disabled>أعد الرندر بتعديلاتي</button></div><div class="scenes" id="scenes"><div class="sub">بيحمّل...</div></div></section>`;
-    const blobs = {}; const blob = async n => blobs[n] || (blobs[n] = await getBlob(`episodes/${id}/${n}`));
-    const save = async (n, name) => { const b = await blob(n); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); };
-    blob('short.mp4').then(b => $('#vBox').innerHTML = `<video controls src="${URL.createObjectURL(b)}" style="max-height:520px"></video>`).catch(e => $('#vBox').textContent = e.message);
-    $('#loadH').onclick = async () => { $('#hBox').innerHTML = '<div class="sub">بيحمّل الحلقة...</div>'; const b = await blob('horizontal.mp4'); $('#hBox').innerHTML = `<video controls src="${URL.createObjectURL(b)}"></video>`; };
-    $('#dlH').onclick = () => save('horizontal.mp4', s.title + ' - horizontal.mp4'); $('#dlV').onclick = () => save('short.mp4', s.title + ' - short.mp4'); $('#dlS').onclick = () => save('captions.srt', s.title + '.srt');
+    const P = n => `episodes/${id}/${n}`;
+    const alt = n => `<div class="sub" style="font-size:13px;margin-top:6px">مش شغال؟ <a href="${hfPage(P(n))}" target="_blank">افتحه على Hugging Face ↗</a> (لازم تكون داخل على حسابك هناك)</div>`;
+    const play = async (n, box, extra) => { box.innerHTML = '<div class="sub">بيجهّز الفيديو...</div>';
+      try { let u = null; try { u = await streamUrl(P(n)); } catch (e) {}
+        if (!u) { const b = await getBlob(P(n), (g, t) => box.innerHTML = `<div class="sub">بيحمّل ${mb(g)}${t ? ' من ' + mb(t) : ''} MB...</div>`); if (!b) throw new Error('الملف مش موجود في المخزن'); u = URL.createObjectURL(b); }
+        box.innerHTML = `<video controls playsinline preload="metadata" src="${u}" ${extra || ''}></video>` + alt(n);
+        box.querySelector('video').onerror = () => box.insertAdjacentHTML('afterbegin', '<div class="err">المتصفح مش قادر يشغّل الفيديو.</div>');
+      } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>` + alt(n); } };
+    const save = async (n, name, btn) => { const t0 = btn.textContent; btn.disabled = true;
+      try { const b = await getBlob(P(n), (g, t) => btn.textContent = `بيحمّل ${t ? Math.round(g / t * 100) + '%' : mb(g) + ' MB'}`); if (!b) throw new Error('الملف مش موجود');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+      catch (e) { alert(e.message); window.open(hfPage(P(n)), '_blank'); } finally { btn.textContent = t0; btn.disabled = false; } };
+    play('short.mp4', $('#vBox'), 'style="max-height:520px"');
+    $('#loadH').onclick = () => play('horizontal.mp4', $('#hBox'));
+    $('#dlH').onclick = e => save('horizontal.mp4', s.title + ' - horizontal.mp4', e.target); $('#dlV').onclick = e => save('short.mp4', s.title + ' - short.mp4', e.target); $('#dlS').onclick = e => save('captions.srt', s.title + '.srt', e.target);
     $('#redir').onclick = async () => { const inp = await getJSON(`episodes/${id}/input.json`); inp.notes = $('#dnotes').value; await put([[`episodes/${id}/input.json`, inp], [`episodes/${id}/state.json`, { ...s, status: 'queued', step: 0 }]], 'redirect'); await dispatch(id, 'full'); shown = null; draw(); timer = setInterval(draw, 20000); };
-    ep = await getJSON(`episodes/${id}/episode.json`); edit = JSON.parse(JSON.stringify(ep.scenes));
+    ep = await getJSON(`episodes/${id}/episode.json`).catch(() => null); if (!ep || !ep.scenes) { $('#scenes').innerHTML = '<div class="sub">مش قادر يحمّل اللقطات.</div>'; return; } edit = JSON.parse(JSON.stringify(ep.scenes));
     const opts = (m, val) => Object.entries(m).map(([k, l]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${l}</option>`).join('');
     $('#scenes').innerHTML = ep.scenes.map((sc, i) => { const cap = (ep.captions || []).filter(c => c.s < sc.end && c.e > sc.start).map(c => c.text).join(' ');
       return `<div class="scene"><div style="display:flex;justify-content:space-between;font-size:13px;color:var(--mut)"><span>لقطة ${i + 1}${sc.start < ep.shortEnd ? ' · <span style="color:#FFD45C">في الشورت</span>' : ''}</span><span>${fmt(sc.start)}</span></div>
       <div style="font-size:13px;color:var(--mut2)">« ${esc(cap || '—')} »</div>
       <div class="grid2"><select data-i="${i}" data-k="set">${opts(LIBV.sets, sc.set)}</select><select data-i="${i}" data-k="shot">${opts(LIBV.shots, sc.shot)}</select></div>
-      ${sc.chars.map((c, j) => `<div class="grid2"><select data-i="${i}" data-j="${j}" data-k="id">${opts(LIBV.chars, c.id)}</select><select data-i="${i}" data-j="${j}" data-k="action">${opts(LIBV.actions, c.action)}</select></div>`).join('')}</div>`; }).join('');
+      ${(sc.chars || []).map((c, j) => `<div class="grid2"><select data-i="${i}" data-j="${j}" data-k="id">${opts(LIBV.chars, c.id)}</select><select data-i="${i}" data-j="${j}" data-k="action">${opts(LIBV.actions, c.action)}</select></div>`).join('')}</div>`; }).join('');
     $('#scenes').onchange = e => { const t = e.target; const i = +t.dataset.i; if (t.dataset.j != null) edit[i].chars[+t.dataset.j][t.dataset.k] = t.value; else edit[i][t.dataset.k] = t.value; $('#rr').disabled = false; };
     $('#rr').onclick = async () => { $('#rr').disabled = true; ep.scenes = edit; await put([[`episodes/${id}/episode.json`, ep], [`episodes/${id}/state.json`, { ...s, status: 'queued', step: 2 }]], 'edit scenes'); await dispatch(id, 'render'); shown = null; draw(); timer = setInterval(draw, 20000); };
   };
