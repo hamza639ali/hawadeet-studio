@@ -1,0 +1,23 @@
+name: fonts
+run-name: fetch Arabic fonts (OFL)
+on: { workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  fonts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p assets/fonts && cd assets/fonts
+          B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL -o Lalezar-Regular.ttf "$B/lalezar/Lalezar-Regular.ttf"
+          curl -fsSL -o Cairo.ttf "$B/cairo/Cairo%5Bslnt%2Cwght%5D.ttf"
+          curl -fsSL -o Lemonada.ttf "$B/lemonada/Lemonada%5Bwght%5D.ttf"
+          curl -fsSL -o Rakkas-Regular.ttf "$B/rakkas/Rakkas-Regular.ttf"
+          curl -fsSL -o ArefRuqaa-Bold.ttf "$B/arefruqaa/ArefRuqaa-Bold.ttf"
+          curl -fsSL -o OFL-Lalezar.txt "$B/lalezar/OFL.txt"
+          curl -fsSL -o OFL-Cairo.txt "$B/cairo/OFL.txt"
+          ls -la
+      - run: |
+          git config user.name "studio-bot"; git config user.email "studio-bot@users.noreply.github.com"
+          git add assets/fonts && git commit -m "fonts: OFL Arabic fonts" && git push || echo nothing
