@@ -53,7 +53,11 @@ ol{margin:6px 0;padding-right:20px;line-height:2}
   <main id="view"></main>
 </div>
 <script type="module">
-import * as HUB from 'https://cdn.jsdelivr.net/npm/@huggingface/hub/+esm';
+window.addEventListener('error', e => showErr(e.message)); window.addEventListener('unhandledrejection', e => showErr(e.reason && e.reason.message || String(e.reason)));
+function showErr(m) { let b = document.getElementById('errbar'); if (!b) { b = document.createElement('div'); b.id = 'errbar'; b.style.cssText = 'position:fixed;bottom:12px;left:12px;right:12px;z-index:99;background:#3a1518;color:#ffb4b4;border:1px solid #7a2a30;border-radius:12px;padding:10px 14px;font-size:13px;direction:ltr;text-align:left'; document.body.appendChild(b); } b.textContent = '⚠ ' + m; }
+let HUB = null;
+for (const u of ['https://cdn.jsdelivr.net/npm/@huggingface/hub@2.18.1/+esm', 'https://esm.sh/@huggingface/hub@2.18.1', 'https://cdn.jsdelivr.net/npm/@huggingface/hub@2.17.11/+esm']) { try { HUB = await import(u); break; } catch (e) { console.warn('hub load failed', u, e); } }
+if (!HUB) showErr('مكتبة Hugging Face ماحمّلتش. جرّب تفتح الصفحة تاني أو من متصفح تاني (Chrome).');
 const OWNER = 'hamza639ali', REPO = 'hawadeet-studio', WF = 'studio-cloud.yml';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
