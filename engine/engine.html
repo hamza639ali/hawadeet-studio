@@ -50,14 +50,14 @@ void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=uN*aN;vL=uLVP*w;vT=aT;gl_Position=
 const FS=`#version 300 es
 precision highp float;precision highp sampler2DShadow;
 in vec3 vW;in vec3 vN;in vec4 vL;in vec2 vT;
-uniform vec3 uCol,uLDir,uLCol,uSky,uGnd,uCam,uFog,uShade,uLift;uniform float uSpec,uUnlit,uUseTex,uFogD,uAlpha,uToon,uLook,uChar,uPaint;
+uniform vec3 uCol,uLDir,uLCol,uSky,uGnd,uCam,uFog,uShade,uLift;uniform float uSpec,uUnlit,uUseTex,uFogD,uAlpha,uToon,uLook,uChar,uPaint;uniform vec2 uUVS;
 uniform sampler2DShadow uSM;uniform sampler2D uTex;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;
 float shad(){vec3 p=vL.xyz/vL.w*.5+.5;if(p.z>1.||p.x<0.||p.x>1.||p.y<0.||p.y>1.)return 1.;float s=0.;vec2 ts=vec2(1./2048.);
  for(int i=0;i<2;i++)for(int j=0;j<2;j++)s+=texture(uSM,vec3(p.xy+(vec2(i,j)-.5)*ts*1.5,p.z-.0012));return s/4.;}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-void main(){vec3 alb=uCol;if(uUseTex>.5){vec4 t=texture(uTex,vT);alb=pow(t.rgb,vec3(2.2));}
+void main(){vec3 alb=uCol;if(uUseTex>.5){vec4 t=texture(uTex,vT*uUVS);alb=pow(t.rgb,vec3(2.2))*uCol;}
  vec3 N=normalize(vN);float dist=length(uCam-vW);o2=vec4(N,uChar>.5?-dist:dist);
  if(uUnlit>.5){o=vec4(pow(alb,vec3(1./2.2)),uAlpha);return;}
  vec3 L=normalize(-uLDir);vec3 V=normalize(uCam-vW);
@@ -182,7 +182,7 @@ let DL=[],OV=[],MST=[M4.id()],CAM,LIGHT,BG,BG2D=null,VP,EYE;
 const cur=()=>MST[MST.length-1];
 function push(m){MST.push(m?M4.mul(cur(),m):cur().slice());}function pop2(){MST.pop();}
 const xf=p=>apply(cur(),p);
-function draw(m,local,col,o={}){DL.push({m,M:M4.mul(cur(),local),col:lin(col),spec:o.spec??.25,unlit:o.unlit?1:0,tex:o.tex||null,cast:o.cast!==false,outline:o.outline,ow:o.ow,ch:CHR,paint:o.paint??(CHR?0:1)});}
+function draw(m,local,col,o={}){DL.push({m,M:M4.mul(cur(),local),col:lin(col),spec:o.spec??.25,unlit:o.unlit?1:0,tex:o.tex||null,cast:o.cast!==false,outline:o.outline,ow:o.ow,ch:CHR,paint:o.paint??(CHR?0:1),uvs:o.uvs||[1,1]});}
 function sphere(p,r,col,o={}){const s=o.s||[1,1,1];draw(MS.sphere,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(r*s[0],r*s[1],r*s[2]))),col,o);}
 function box(p,sz,col,o={}){if(o.r)draw(rbox(sz,o.r),M4.mul(M4.T(...p),o.rot||M4.id()),col,o);else draw(MS.box,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(...sz))),col,o);}
 function cyl(p,r,h,col,o={}){draw(MS.cyl,M4.mul(M4.T(...p),M4.mul(o.rot||M4.id(),M4.S(r,h,r))),col,o);}
@@ -208,7 +208,7 @@ function renderGL(){
  gl.uniform3fv(u.uLDir,dir);gl.uniform3fv(u.uLCol,L.col);gl.uniform3fv(u.uSky,L.sky);gl.uniform3fv(u.uGnd,L.gnd);gl.uniform3fv(u.uCam,EYE);
  gl.uniform3fv(u.uFog,L.fog||[1,1,1]);gl.uniform1f(u.uFogD,L.fogD||0);gl.uniform1f(u.uAlpha,1);gl.uniform1f(u.uToon,TOON?1:0);gl.uniform1f(u.uLook,R?1:0);gl.uniform3fv(u.uShade,L.shade||[.3,.29,.36]);gl.uniform3fv(u.uLift,L.lift||[.05,.06,.11]);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,smTex);gl.uniform1i(u.uSM,0);gl.uniform1i(u.uTex,1);
- for(const o of DL){gl.uniformMatrix4fv(u.uM,false,o.M);gl.uniformMatrix3fv(u.uN,false,nmat(o.M));gl.uniform3fv(u.uCol,o.col);gl.uniform1f(u.uSpec,o.spec);gl.uniform1f(u.uUnlit,o.unlit);gl.uniform1f(u.uChar,o.ch?1:0);gl.uniform1f(u.uPaint,o.paint);
+ for(const o of DL){gl.uniformMatrix4fv(u.uM,false,o.M);gl.uniformMatrix3fv(u.uN,false,nmat(o.M));gl.uniform3fv(u.uCol,o.col);gl.uniform1f(u.uSpec,o.spec);gl.uniform1f(u.uUnlit,o.unlit);gl.uniform1f(u.uChar,o.ch?1:0);gl.uniform1f(u.uPaint,o.paint);gl.uniform2fv(u.uUVS,o.uvs);
   if(o.tex){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,o.tex);gl.uniform1f(u.uUseTex,1);}else gl.uniform1f(u.uUseTex,0);
   gl.bindVertexArray(o.m.v);gl.drawElements(gl.TRIANGLES,o.m.n,gl.UNSIGNED_INT,0);}
  if(R){postFX(R,L);return;}
@@ -735,6 +735,149 @@ function iconDraw(kind, p, t) {
   });
 }
 
+// ================= SET DRESSING: lived-in detail for every place =================
+// Deterministic per place, so the same location looks the same in every episode (series continuity).
+function seedOf(str) { let h = 7; for (const ch of String(str)) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; }
+const DTEX = {
+  wallpaper: (base, acc, kind) => tex('wp' + base + acc + kind, 256, 256, (x, w, h) => {
+    x.fillStyle = base; x.fillRect(0, 0, w, h);
+    for (let k = 0; k < 400; k++) { x.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},.035)`; x.fillRect(rnd(k) * w, rnd(k + 9) * h, 20 + rnd(k + 3) * 40, 2 + rnd(k + 5) * 4); }
+    x.fillStyle = acc; x.strokeStyle = acc;
+    if (kind === 'stripes') { for (let i = 0; i < w; i += 64) { x.globalAlpha = .45; x.fillRect(i, 0, 22, h); x.globalAlpha = .25; x.fillRect(i + 30, 0, 4, h); } }
+    else if (kind === 'dots') { x.globalAlpha = .5; for (let j = 0; j < h; j += 32) for (let i = (j / 32 % 2) * 16; i < w; i += 32) { x.beginPath(); x.arc(i, j, 4, 0, TAU); x.fill(); } }
+    else if (kind === 'diamond') { x.globalAlpha = .35; x.lineWidth = 3; for (let j = -64; j < h + 64; j += 64) for (let i = -64; i < w + 64; i += 64) { x.beginPath(); x.moveTo(i, j - 22); x.lineTo(i + 16, j); x.lineTo(i, j + 22); x.lineTo(i - 16, j); x.closePath(); x.stroke(); } }
+    else if (kind === 'tiles') { x.globalAlpha = .6; x.lineWidth = 3; for (let i = 0; i <= w; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 0; j <= h; j += 32) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } }
+    x.globalAlpha = 1; }),
+  floor: (base, kind) => tex('fl' + base + kind, 256, 256, (x, w, h) => {
+    x.fillStyle = base; x.fillRect(0, 0, w, h);
+    if (kind === 'planks') { for (let j = 0; j < h; j += 32) { x.fillStyle = `rgba(0,0,0,${.04 + rnd(j) * .08})`; x.fillRect(0, j, w, 32); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, j, w, 2); const o = rnd(j + 3) * w; x.fillRect(o, j, 2, 32); x.fillRect((o + w / 2) % w, j, 2, 32); }
+      for (let k = 0; k < 120; k++) { x.fillStyle = 'rgba(60,30,10,.08)'; x.fillRect(rnd(k) * w, rnd(k + 2) * h, 30 + rnd(k + 4) * 60, 1.5); } }
+    else if (kind === 'checker') { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i + j) % 2) { x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(i * 64, j * 64, 64, 64); } x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; for (let i = 0; i <= w; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } }
+    else if (kind === 'bigtiles') { x.strokeStyle = 'rgba(0,0,0,.2)'; x.lineWidth = 3; for (let i = 0; i <= w; i += 128) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.moveTo(0, i); x.lineTo(w, i); x.stroke(); } for (let k = 0; k < 60; k++) { x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(rnd(k) * w, rnd(k + 1) * h, 40, 3); } }
+    else if (kind === 'carpet') { for (let k = 0; k < 3000; k++) { x.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},${k % 2 ? 0 : 255},.05)`; x.fillRect(rnd(k) * w, rnd(k + 7) * h, 2, 2); } }
+    else if (kind === 'concrete') { for (let k = 0; k < 500; k++) { x.fillStyle = `rgba(0,0,0,${rnd(k) * .06})`; x.beginPath(); x.arc(rnd(k + 1) * w, rnd(k + 2) * h, 2 + rnd(k + 3) * 14, 0, TAU); x.fill(); } x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.strokeRect(0, 0, w, h); }
+  }),
+  art: i => tex('art' + i, 256, 192, (x, w, h) => {
+    const P = [['#9fd0ff', '#7cc47a', '#3f8a4a', '#FFD45C'], ['#ffcf8a', '#e07a5f', '#81b29a', '#3d405b'], ['#f2e8cf', '#386641', '#bc4749', '#6a994e'], ['#cdb4db', '#ffafcc', '#a2d2ff', '#ffc8dd'], ['#264653', '#2a9d8f', '#e9c46a', '#f4a261']][i % 5];
+    x.fillStyle = P[0]; x.fillRect(0, 0, w, h);
+    if (i % 3 === 0) { x.fillStyle = P[3]; x.beginPath(); x.arc(w * .72, h * .3, 22, 0, TAU); x.fill(); x.fillStyle = P[1]; x.beginPath(); x.moveTo(0, h); x.quadraticCurveTo(w * .3, h * .35, w * .6, h * .8); x.quadraticCurveTo(w * .8, h * .5, w, h * .7); x.lineTo(w, h); x.fill(); x.fillStyle = P[2]; x.fillRect(0, h * .85, w, h); }
+    else if (i % 3 === 1) { [[.3, .4, 50, 1], [.65, .55, 70, 2], [.45, .75, 35, 3]].forEach(([a, b, r, c]) => { x.fillStyle = P[c]; x.beginPath(); x.arc(w * a, h * b, r, 0, TAU); x.fill(); }); }
+    else { x.fillStyle = P[1]; x.fillRect(w * .1, h * .15, w * .35, h * .7); x.fillStyle = P[2]; x.fillRect(w * .5, h * .3, w * .4, h * .5); x.fillStyle = P[3]; x.fillRect(w * .2, h * .6, w * .6, h * .12); }
+  }),
+  chalk: (title) => tex('chalk' + title, 512, 384, (x, w, h) => {
+    x.fillStyle = '#2f3b33'; x.fillRect(0, 0, w, h); for (let k = 0; k < 300; k++) { x.fillStyle = 'rgba(255,255,255,.03)'; x.fillRect(rnd(k) * w, rnd(k + 4) * h, 40, 8); }
+    x.fillStyle = '#f4f1e8'; x.font = `900 64px ${FONT}`; x.textAlign = 'center'; x.direction = 'rtl'; x.fillText(title, w / 2, 80);
+    x.strokeStyle = 'rgba(244,241,232,.8)'; x.lineWidth = 5; x.lineCap = 'round';
+    for (let r = 0; r < 4; r++) { const y = 150 + r * 55; x.beginPath(); x.moveTo(w - 50, y); for (let k = 0; k < 7; k++) x.lineTo(w - 70 - k * 38 - rnd(r * 9 + k) * 10, y + (rnd(r + k) - .5) * 8); x.stroke(); x.beginPath(); x.moveTo(80, y); x.lineTo(130, y); x.stroke(); }
+  }),
+  white: () => tex('whiteboard', 512, 320, (x, w, h) => {
+    x.fillStyle = '#fbfbf8'; x.fillRect(0, 0, w, h); x.lineWidth = 6; x.lineCap = 'round';
+    x.strokeStyle = '#2f6fd6'; x.beginPath(); x.moveTo(60, 250); x.lineTo(160, 190); x.lineTo(250, 220); x.lineTo(360, 110); x.lineTo(450, 70); x.stroke();
+    x.strokeStyle = '#d63a3a'; x.strokeRect(60, 40, 140, 80); x.strokeStyle = '#333'; for (let r = 0; r < 3; r++) { x.beginPath(); x.moveTo(260, 160 + r * 40 + 60); x.lineTo(470, 160 + r * 40 + 60); x.stroke(); }
+  }),
+  sign: (text, bg, fg) => tex('sg' + text + bg, 512, 128, (x, w, h) => {
+    x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(0,0,0,.3)'; x.lineWidth = 8; x.strokeRect(4, 4, w - 8, h - 8);
+    x.fillStyle = fg; x.font = `900 78px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(text, w / 2, h / 2 + 4);
+  }),
+  awning: (a, b) => tex('aw' + a + b, 256, 64, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? a : b; x.fillRect(i * 32, 0, 32, h); } }),
+  books: () => null
+};
+// ---- small building blocks ----
+const DW = '#6b4a33';
+function dFrame(x, y, z, w, h, art, rotY = 0) { push(M4.mul(M4.T(x, y, z), M4.RY(rotY))); box([0, 0, 0], [w + .1, h + .1, .04], DW, { r: .01 }); quad([0, 0, .023], w, h, '#ffffff', { tex: DTEX.art(art), paint: 0 }); pop2(); }
+function dShelf(x, y, z, w, seed, rotY = 0) {
+  push(M4.mul(M4.T(x, y, z), M4.RY(rotY))); box([0, 0, .12], [w, .05, .26], DW, { r: .01 });
+  let cx = -w / 2 + .08; let i = 0;
+  while (cx < w / 2 - .25 && i < 14) { const bw = .05 + rnd(seed + i) * .05, bh = .2 + rnd(seed + i + 3) * .14;
+    if (rnd(seed + i + 7) > .82) { cyl([cx + .08, .1, .12], .07, .16, '#c96f4a'); sphere([cx + .08, .24, .12], .11, '#6fbf73'); cx += .22; }
+    else { box([cx + bw / 2, .025 + bh / 2, .12], [bw, bh, .2], ['#c0392b', '#2e86de', '#f6b93b', '#38ada9', '#8e44ad', '#e58e26', '#f5f0e6'][(seed + i) % 7], { spec: .2 }); cx += bw + .012; }
+    i++; }
+  pop2(); }
+function dPendant(x, z, y0, col, time) { const top = 5.2; tube([x, top, z], [x, y0 + .3, z], .012, '#2b2b2b', { caps: false, cast: false });
+  cyl([x, y0 + .18, z], .24, .3, col || '#2f3e46', { cast: false, spec: .4 }); sphere([x, y0 + .02, z], .09, '#fff2c4', { unlit: 1, cast: false }); }
+function dCurtain(x, y, z, h, col) { for (let i = 0; i < 4; i++) cyl([x + (i - 1.5) * .09, y, z + .05 + (i % 2) * .03], .06, h, col, { cast: false, spec: .05 }); box([x, y + h / 2 + .03, z + .05], [.5, .06, .12], DW); }
+function dRail(z, y, len, col) { box([0, y, z], [len, .06, .04], col || '#ffffff', { spec: .2 }); }
+function dAC(x, y, z) { box([x, y, z + .14], [.95, .3, .22], '#f3f3f0', { r: .05, spec: .3 }); box([x, y - .1, z + .26], [.85, .03, .02], '#b9bcc0'); }
+function dSwitch(x, y, z) { box([x, y, z + .01], [.08, .12, .02], '#f3f3f0', { cast: false }); }
+function dPlantTall(x, z, sc = 1) { cyl([x, .25 * sc, z], .22 * sc, .5 * sc, '#c96f4a'); for (let i = 0; i < 6; i++) { const a = i * 1.05, r = .18 * sc; sphere([x + Math.cos(a) * r, (.75 + (i % 3) * .22) * sc, z + Math.sin(a) * r], .2 * sc, ['#4f8a45', '#6fbf73', '#5a9e52'][i % 3]); } }
+function dSideTable(x, z, seed) { cyl([x, .3, z], .28, .04, DW, { s: [1, 1, 1] }); box([x, .58, z], [.6, .04, .45], DW, { r: .02 }); [[-.25, -.18], [.25, -.18], [-.25, .18], [.25, .18]].forEach(([a, b]) => box([x + a, .28, z + b], [.04, .56, .04], DW)); cyl([x - .1, .66, z], .05, .12, '#ffffff', { spec: .5 }); box([x + .14, .64, z + .05], [.2, .06, .14], ['#2e86de', '#c0392b'][seed % 2]); }
+function dWallLamp(x, y, z) { box([x, y, z + .03], [.06, .14, .06], '#b9895a'); cyl([x, y + .12, z + .14], .1, .16, '#f5e6c8', { cast: false }); sphere([x, y + .08, z + .14], .05, '#fff2c4', { unlit: 1, cast: false }); }
+function dExit(x, y, z) { box([x, y, z + .03], [.5, .2, .05], '#1f9d55', { unlit: 1 }); }
+function dExt(x, z) { cyl([x, .3, z], .08, .5, '#d63031', { spec: .6 }); cyl([x, .6, z], .03, .1, '#2d3436'); }
+function dCabinetUpper(x, y, z, w, col) { box([x, y, z + .18], [w, .7, .36], col || '#f5f0e6', { r: .02 }); for (let i = 0; i < Math.round(w / .5); i++) { const cx = x - w / 2 + .25 + i * .5; box([cx, y - .2, z + .37], [.12, .02, .02], '#8a8f96'); } }
+function dWhiteboard(x, y, z) { box([x, y, z + .02], [1.8, 1.1, .04], '#b8bcc4', { r: .01 }); quad([x, y, z + .045], 1.7, 1.0, '#ffffff', { tex: DTEX.white(), paint: 0 }); box([x, y - .58, z + .08], [1.6, .04, .1], '#9aa0a8'); }
+function dChalk(x, y, z, title) { box([x, y, z + .02], [1.5, 1.1, .04], DW, { r: .01 }); quad([x, y, z + .045], 1.38, 1.0, '#ffffff', { tex: DTEX.chalk(title), paint: 0, unlit: 0 }); }
+function dFiling(x, z) { box([x, .65, z], [.55, 1.3, .6], '#9aa5b1', { r: .02, spec: .4 }); [.25, .65, 1.05].forEach(y => box([x, y, z + .31], [.2, .03, .02], '#5f6b76')); }
+function dCooler(x, z) { box([x, .5, z], [.4, 1.0, .4], '#e9ecef', { r: .04 }); cyl([x, 1.25, z], .17, .5, '#9fd0ff', { spec: .9 }); }
+function dStool(x, z, col) { cyl([x, .7, z], .2, .06, col || '#c0392b'); cyl([x, .35, z], .04, .7, '#555'); cyl([x, .02, z], .18, .03, '#555'); }
+function dCoffeeMachine(x, y, z) { box([x, y + .25, z], [.55, .5, .4], '#2d3436', { r: .04, spec: .5 }); box([x, y + .12, z + .2], [.35, .08, .05], '#b2bec3'); cyl([x - .1, y + .05, z + .1], .05, .1, '#ffffff'); }
+function dStringLights(z, y, x0, x1, n) { for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), yy = y - Math.sin(i / n * PI) * .25; sphere([x, yy, z], .045, ['#ffe08a', '#ffb4a2', '#bde0fe'][i % 3], { unlit: 1, cast: false }); } }
+function dBooksStack(x, y, z) { for (let i = 0; i < 3; i++) box([x + (rnd(i) - .5) * .04, y + .03 + i * .055, z], [.3 - i * .03, .05, .22], ['#2e86de', '#f6b93b', '#c0392b'][i]); }
+// ---- outdoor bits ----
+function dHydrant(x, z) { cyl([x, .3, z], .1, .55, '#d63031', { spec: .5 }); sphere([x, .6, z], .1, '#d63031'); cyl([x, .38, z], .05, .3, '#d63031', { rot: M4.RX(PI / 2) }); }
+function dBollard(x, z) { cyl([x, .35, z], .07, .7, '#3d3d3d', { spec: .4 }); sphere([x, .7, z], .07, '#3d3d3d'); }
+function dPlanter(x, z) { box([x, .25, z], [.9, .5, .45], '#c9a27e', { r: .03 }); for (let i = 0; i < 4; i++) sphere([x - .3 + i * .2, .6 + rnd(i + x) * .1, z], .18, ['#e76f51', '#f4a261', '#e9c46a', '#6fbf73'][i]); }
+function dPole(x, z, h) { cyl([x, h / 2, z], .07, h, '#6b5a4a'); box([x, h - .3, z], [.9, .06, .06], '#6b5a4a'); }
+function dWires(z, h, x0, x1) { const n = 10; for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const a = lerp(x0, x1, i / n), b = lerp(x0, x1, (i + 1) / n), sag = t => -Math.sin(((t - x0) / (x1 - x0)) * PI) * .45; tube([a, h - .3 + sag(a) - k * .15, z + (k - .5) * .5], [b, h - .3 + sag(b) - k * .15, z + (k - .5) * .5], .01, '#2b2b2b', { caps: false, cast: false, outline: false }); } }
+function dShopFront(x, zFace, w, name, cols) { // awning + Arabic shop sign + glass front at street level
+  const [bg, fg, a1, a2] = cols;
+  box([x, 1.0, zFace + .02], [w * .8, 1.4, .05], '#2c3e50', { spec: .9, cast: false });
+  quad([x, 1.0, zFace + .05], w * .74, 1.3, '#9fc4e8', { spec: .9, paint: 0, cast: false });
+  box([x, 2.75, zFace + .05], [w * .9, .55, .08], '#3d3d3d', { cast: false }); quad([x, 2.75, zFace + .1], w * .86, .48, '#ffffff', { tex: DTEX.sign(name, bg, fg), paint: 0, cast: false, unlit: 1 });
+  push(M4.mul(M4.T(x, 2.05, zFace + .4), M4.RX(.45))); quad([0, 0, 0], w * .9, .8, '#ffffff', { tex: DTEX.awning(a1, a2), paint: 0 }); pop2();
+}
+function dBike(x, z) { [[-.45, 0], [.45, 0]].forEach(([a]) => cyl([x + a, .32, z], .3, .03, '#2d3436', { rot: M4.RX(PI / 2) })); tube([x - .45, .32, z], [x, .62, z], .025, '#0984e3'); tube([x, .62, z], [x + .45, .32, z], .025, '#0984e3'); tube([x, .62, z], [x - .1, .32, z], .025, '#0984e3'); box([x - .1, .72, z], [.22, .04, .08], '#2d3436'); }
+const SHOPS = [['بقالة', '#1e8449', '#ffffff', '#e74c3c', '#ffffff'], ['صيدلية', '#ffffff', '#1e8449', '#27ae60', '#ffffff'], ['مخبز', '#f6b93b', '#5d3a1a', '#e67e22', '#fff3d6'], ['مطعم', '#c0392b', '#ffffff', '#c0392b', '#f5f0e6'], ['حلاق', '#2e86de', '#ffffff', '#2e86de', '#ffffff'], ['مكتبة', '#6c3483', '#ffffff', '#8e44ad', '#f5eefa']];
+// ---- per-place dressing ----
+function wallDress(s, sd, o) { // textured back + side walls, wainscot, floor
+  const time = s.time || 'day';
+  if (o.wp) { wallPanel(0, 2.6, -1.985, 18, 5.2, DTEX.wallpaper(o.wp[0], o.wp[1], o.wp[2]), 0); const q = DL[DL.length - 1]; q.uvs = [9, 2.6]; q.cast = false;
+    wallPanel(-5.13, 2.6, 0, 12, 5.2, DTEX.wallpaper(o.wp[0], o.wp[1], o.wp[2]), PI / 2); DL[DL.length - 1].uvs = [6, 2.6]; DL[DL.length - 1].cast = false; }
+  if (o.wains) { box([0, .5, -1.96], [18, 1.0, .04], o.wains, { cast: false }); dRail(-1.93, 1.02, 18, '#ffffff'); }
+  if (o.floor) { floorPanel(0, .004, 0, 18, 12, DTEX.floor(o.floor[0], o.floor[1])); const q = DL[DL.length - 1]; q.uvs = o.floor[1] === 'planks' ? [6, 4] : [9, 6]; q.cast = false; }
+  if (o.crown !== false) box([0, 4.1, -1.95], [18, .14, .1], '#ffffff', { cast: false });
+}
+const DRESS = {
+  bedroom: (s, sd) => { wallDress(s, sd, { wp: ['#cfe0f0', '#9fbcdb', 'stripes'], floor: ['#a9774d', 'planks'] });
+    dFrame(-2.6, 2.4, -1.95, .9, .65, sd); dShelf(-.9, 2.75, -1.95, 1.3, sd); dWallLamp(-1.6, 1.9, -1.95); dCurtain(1.05, 1.75, -1.98, 1.6, '#e9a3a3'); dCurtain(2.75, 1.75, -1.98, 1.6, '#e9a3a3');
+    OBJ.poster(3.7, -1.97, 0, 1, '#3d405b|#f2cc8f'); dSideTable(-4.3, -1.4, sd); dSwitch(3.0, 1.2, -1.95); dPlantTall(-4.6, .4, .9); },
+  living: (s, sd) => { wallDress(s, sd, { wp: ['#efe2cc', '#d9b98c', 'diamond'], wains: '#c9a27e', floor: ['#9c6b43', 'planks'] });
+    dFrame(-2.2, 2.55, -1.93, .7, .5, sd + 1); dFrame(-1.3, 2.7, -1.93, .5, .65, sd + 2); dShelf(3.6, 2.8, -1.93, 1.4, sd + 4); dPendant(0, .2, 3.3, '#c0392b');
+    dCurtain(1.05, 1.75, -1.97, 1.6, '#7a9e7e'); dCurtain(2.75, 1.75, -1.97, 1.6, '#7a9e7e'); dSideTable(-4.4, -1.2, sd); dWallLamp(-4.0, 2.0, -1.93); dAC(3.6, 3.6, -1.95); },
+  kitchen: (s, sd) => { wallDress(s, sd, { wp: ['#f7f4ec', '#9fc7c0', 'tiles'], floor: ['#e9e4da', 'checker'] });
+    dCabinetUpper(-1.6, 2.6, -1.95, 2.6); dCabinetUpper(-3.3, 2.75, -1.95, .9, '#f5f0e6'); box([-.4, 2.5, -1.75], [.8, .3, .5], '#b2bec3', { r: .04, spec: .6 }); dPendant(1.8, .2, 3.1, '#2f3e46');
+    cyl([-.55, 1.05, -1.6], .13, .16, '#636e72', { spec: .7 }); cyl([-.2, 1.08, -1.6], .1, .2, '#d63031', { spec: .7 }); dShelf(2.8, 2.6, -1.95, 1.2, sd + 2); dCurtain(1.05, 1.75, -1.97, 1.5, '#f6d186'); },
+  cafe: (s, sd) => { wallDress(s, sd, { wp: ['#f1d7c4', '#c98a6b', 'stripes'], wains: '#6b4a33', floor: ['#8b6a4a', 'checker'] });
+    dChalk(-2.4, 2.65, -1.95, 'المنيو'); dCoffeeMachine(-2.9, 1.3, -1.6); dStringLights(-1.7, 3.6, -4.5, 4.5, 22); [-1.5, 1.2, 3.4].forEach(x => dPendant(x, -.6, 3.1, '#1f3b4d'));
+    dStool(-3.4, -.6, '#c0392b'); dStool(-2.4, -.6, '#c0392b'); dFrame(.0, 2.6, -1.93, .6, .45, sd + 3); dShelf(3.6, 2.7, -1.93, 1.2, sd + 5); dPlantTall(4.6, .8, 1.1); },
+  office: (s, sd) => { wallDress(s, sd, { wp: ['#e8edf2', '#c9d3dd', 'plain'], floor: ['#8a96a3', 'carpet'] });
+    dWhiteboard(-2.4, 2.1, -1.95); dFiling(-4.4, -1.6); dFiling(-3.8, -1.6); dCooler(4.4, -1.5); dFrame(3.1, 2.3, -1.93, .8, .55, sd + 1); dAC(-.2, 3.7, -1.95);
+    [-1.6, 1.6].forEach(x => { box([x, 4.15, .2], [1.4, .05, .5], '#fdfdf8', { unlit: 1, cast: false }); }); dPlantTall(-4.7, .5, 1.1); dExit(2.2, 3.4, -1.95); },
+  corridor: (s, sd) => { wallDress(s, sd, { wp: ['#e3e7ee', '#c4ccd8', 'plain'], wains: '#9aa7b8', floor: ['#b9bec8', 'bigtiles'] });
+    dFrame(-1.5, 2.4, -1.93, .6, .45, sd); dFrame(1.5, 2.4, -1.93, .6, .45, sd + 2); dExt(4.3, -1.75); dExit(0, 3.4, -1.95); dWallLamp(-4.2, 2.3, -1.93); dWallLamp(4.2, 2.3, -1.93); },
+  lobby: (s, sd) => { wallDress(s, sd, { wp: ['#eef1f5', '#d5dde6', 'tiles'], floor: ['#d7dce3', 'bigtiles'] });
+    dFrame(0, 2.6, -1.93, 1.3, .8, sd); dPendant(-1, .3, 3.4, '#f5f5f5'); dPendant(1, .3, 3.4, '#f5f5f5'); dExt(-4.6, -1.7); dCooler(4.6, .6); },
+  postoffice: (s, sd) => { wallDress(s, sd, { wp: ['#f3e6c9', '#d8c49a', 'stripes'], wains: '#a9774d', floor: ['#c9b78f', 'checker'] });
+    OBJ.noticeboard(-2.6, -1.95, 0, 1); dShelf(2.8, 2.7, -1.93, 1.4, sd); dPendant(0, .2, 3.2, '#2f3e46'); OBJ.box(-4.3, -1.4, .3, .8); OBJ.box(-4.2, -1.4, -.2, .6, '#b08a55'); },
+  police: (s, sd) => { wallDress(s, sd, { wains: '#5d6d7e' }); OBJ.noticeboard(-2.8, -1.95, 0, 1); dFiling(4.4, -1.6); dExt(-4.6, -1.7); dFrame(2.6, 2.6, -1.93, .6, .5, sd); dAC(0, 3.7, -1.95); },
+  prison: (s, sd) => { [-3.5, 3.5].forEach(x => { tube([x, 4.4, -1.6], [x, 3.4, -1.6], .01, '#222', { caps: false }); sphere([x, 3.35, -1.6], .08, '#fff2c4', { unlit: 1 }); }); },
+  studio: () => {}, stage: () => {},
+  street: (s, sd) => streetDress(s, sd), busstop: (s, sd) => streetDress(s, sd, true), company: (s, sd) => streetDress(s, sd, true),
+  neighborhood: (s, sd) => { dPole(-4.6, -1.9, 5); dPole(4.8, -1.9, 5); dWires(-1.9, 5, -4.6, 4.8); dPlanter(3.4, -1.95); dBike(-3.6, -1.75); dHydrant(2.4, -1.5); },
+  park: (s, sd) => { dPlanter(-3.6, -1.6); OBJ.trashcan(3.4, -1.3, 0, 1); for (let i = 0; i < 40; i++) { const x = -6 + rnd(sd + i) * 12, z = -2.6 + rnd(sd + i + 40) * 1.3; tube([x, 0, z], [x, .14, z], .008, '#3f7a3a', { caps: false, cast: false, outline: false }); sphere([x, .16, z], .045, ['#f4a261', '#e76f51', '#ffffff', '#e9c46a', '#cdb4db'][i % 5], { cast: false }); }
+    for (let i = 0; i < 10; i++) { const x = -5 + i * 1.1, z = 1.8 + rnd(i) * .5; sphere([x, .05, z], .25 + rnd(i + 2) * .15, '#5e9e4f', { cast: false, s: [1, .5, 1] }); } }
+};
+function streetDress(s, sd, light) {
+  const zf = -2.78; const shops = [-6.2, -3.1, 0, 3.1, 6.2];
+  shops.forEach((x, i) => { if (light && Math.abs(x) < 1) return; const sh = SHOPS[(sd + i) % SHOPS.length]; dShopFront(x + (rnd(sd + i) - .5) * .3, zf, 2.4, sh[0], sh.slice(1)); });
+  for (let i = -3; i <= 3; i++) { const x = i * 3.1 + 1.55; dAC(x, 3.4 + (i % 2) * .9, zf - .22); }
+  dHydrant(3.0, -.15); dBollard(1.2, .05); dBollard(2.0, .05); dPlanter(-4.6, -2.2); dBike(4.4, -2.1); OBJ.trashcan(5.6, -1.9, 0, 1);
+  dPole(-7.5, .1, 6); dPole(7.5, .1, 6); dWires(.1, 6, -7.5, 7.5);
+  for (let i = 0; i < 5; i++) box([-2 + i * .9, .004, 3.1], [.55, .01, 1.6], '#f2f2f2', { cast: false, spec: 0 }); // crosswalk far side
+  cyl([3.6, .006, 2.6], .35, .01, '#5f5f5f', { cast: false });
+}
+function dressSet(s) { const f = DRESS[s.set]; if (!f || s.dress === false) return; const sd = seedOf(s.set + (s.place || '')); try { f(s, sd); } catch (e) {} }
+
 // distant painted town / tree line behind outdoor sets: gives depth that fades into the haze
 const FACADE = ['#c9826b', '#e6d3b3', '#d7a45c', '#b9654f', '#d9c7a6', '#9aa7b8', '#cfa98a'];
 function facadeTex(i, night) {
@@ -777,7 +920,7 @@ function renderScene(t) {
   else { S = SETS.studio; S.draw(s, lt); }
   if (s.time === 'sunset' || s.time === 'dark') { if (SETS[s.set]) { const keep = BG2D; lightFor(s.time, !['street', 'busstop', 'company', 'park'].includes(s.set)); BG2D = keep; } }
   const outdoor = OUTDOOR.includes(s.set) || (s.set === 'custom' && s.outdoor);
-  if (LOOK) { const c0 = LIGHT.center, z0 = LIGHT.size; lightFor(s.time || 'day', !outdoor, c0, z0); if (outdoor) backdrop(s.set === 'park' ? 'trees' : 'town', s.time || 'day'); }
+  if (LOOK) { const c0 = LIGHT.center, z0 = LIGHT.size; lightFor(s.time || 'day', !outdoor, c0, z0); if (outdoor) backdrop(s.set === 'park' ? 'trees' : 'town', s.time || 'day'); dressSet(s); }
   const BIG = ['building', 'tree', 'bus', 'car', 'streetlamp', 'wardrobe', 'shelf', 'bookshelf', 'fridge', 'fence', 'sign', 'elevator', 'stairs', 'door', 'window', 'painting', 'mirror', 'wallclock'];
   const WALL = ['door', 'window', 'painting', 'mirror', 'wallclock', 'elevator'];
   const cz = Math.min(...(s.chars && s.chars.length ? s.chars : [{}]).map(c => c.z != null ? +c.z : .5));
