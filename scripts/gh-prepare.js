@@ -48,6 +48,7 @@ function takeFromInbox() {
     log(`التفريغ (${tr.source}): ${tr.words.length} كلمة · الشورت لحد ${shortEnd.toFixed(1)} ث`);
     const d = await direct({ captions: tr.captions, duration, title, notes, shortEnd, settings: cfg, log });
     ep = { title, duration, shortEnd, captions: tr.captions, transcribedBy: tr.source, directedBy: d.by, scenes: d.scenes };
+    { const used = new Set(); ep.scenes.forEach(sc => (sc.objects || []).forEach(o => o.asset && used.add(o.asset))); log(`موديلات المكتبة: ${used.size} موديل مختلف في ${ep.scenes.filter(sc => (sc.objects || []).some(o => o.asset)).length} لقطة`); }
     if (d.fixes && d.fixes.length) log('الفحص بدّل: ' + [...new Set(d.fixes)].slice(0, 8).join('، '));
   } else log('رندر بس بالمشاهد اللي في episode.json');
   ep.title = title; ep.duration = duration; ep.capColor = cfg.capColor; ep.titleOn = read('titleOn.txt') === '1';
@@ -60,6 +61,6 @@ function takeFromInbox() {
   const plan = (fmt, end, maxJobs) => { const total = Math.round(end * fps); const n = Math.max(1, Math.min(maxJobs, Math.ceil(total / per))); const step = Math.ceil(total / n);
     for (let k = 0; k < n; k++) { const f0 = k * step, f1 = Math.min(total, f0 + step); if (f1 > f0) jobs.push({ fmt, k, f0, f1 }); } };
   plan('h', duration, 40); plan('v', ep.shortEnd, 8);
-  setOutput('ep', name); setOutput('title', title); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify(jobs));
+  setOutput('ep', name); setOutput('title', process.env.QUIET ? name : title); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify(jobs));
   if (!process.env.QUIET) summary(`## ${title}\n- المدة: ${duration.toFixed(1)} ث · الشورت: ${ep.shortEnd.toFixed(1)} ث\n- التفريغ: ${ep.transcribedBy} · المخرج: ${ep.directedBy} · ${ep.scenes.length} مشهد\n- أجزاء الرندر: ${jobs.length}`);
 })().catch(e => { console.error('❌ ' + e.message); process.exit(1); });
