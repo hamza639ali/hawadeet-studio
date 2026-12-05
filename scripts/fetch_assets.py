@@ -34,7 +34,9 @@ for slug in PACKS:
         html = get(f"https://kenney.nl/assets/{slug}").decode("utf-8", "ignore")
         m = re.findall(r'''["'(=]([^"'()\s<>]*?\.zip)''', html.replace('\\/', '/'))
         if not m:
-            i = html.lower().find('download'); dbg = re.sub(r'\s+', ' ', html[max(0, i - 300):i + 900]) if i >= 0 else html[:600]
+            urls = sorted(set(re.findall(r'''[^"'\s<>()]*''' + re.escape(slug) + r'''[^"'\s<>()]*''', html)))
+            dl = [re.sub(r'\s+', ' ', html[k.start() - 200:k.start() + 300]) for k in re.finditer('(?i)donat|onclick=.download|class=.download', html)][:3]
+            dbg = ' | '.join(urls[:30]) + ' ## ' + ' ## '.join(dl)
             report.append(f"{slug}: no zip link :: {dbg}"); continue
         url = m[0] if m[0].startswith("http") else "https://kenney.nl" + m[0]
         z = zipfile.ZipFile(io.BytesIO(get(url))); count = 0
