@@ -8,6 +8,6 @@
   "geminiModel": "auto",
   "groqModel": "openai/gpt-oss-120b",
   "whisperModel": "small",
-  "framesPerJob": 2700,
+  "framesPerJob": 1500,
   "openrouterModel": "openrouter/free"
 }
