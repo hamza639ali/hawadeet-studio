@@ -1,0 +1,19 @@
+name: probe
+run-name: probe asset mirrors
+on: { workflow_dispatch: {} }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for r in beep2bleep/FreeAssetsByKenneyNLandQuaternius shorepine/kenney trebeljahr/quaternius-showcase astagename/kenney-dl KenneyNL/Starter-Kit-City-Builder; do
+            echo "=================== $r"; git clone -q --depth 1 https://github.com/$r.git r 2>&1 | tail -1 || true
+            [ -d r ] || continue
+            ls r | head -30; cat r/README* 2>/dev/null | head -30
+            echo "--- glb/gltf/obj/fbx per dir:"; find r -type f \( -iname '*.glb' -o -iname '*.gltf' -o -iname '*.obj' -o -iname '*.fbx' \) | sed 's|/[^/]*$||' | sort | uniq -c | sort -rn | head -60
+            echo "--- licenses:"; find r -iname 'licen*' | head -10
+            find r -name '*.py' -o -name '*.sh' -o -name '*.js' | grep -v node_modules | head -5 | while read f; do echo "### $f"; head -60 "$f"; done
+            rm -rf r
+          done
+          echo "=================== kenney page download flow"
+          curl -sL https://kenney.nl/assets/furniture-kit | grep -io '[^"'"'"' ]*\(download\|zip\|modal\|data-[a-z]*\)[^"'"'"' ]*' | sort -u | head -60
