@@ -8,7 +8,7 @@ on:
         description: 'episode id'
         required: true
       mode:
-        description: 'full | render'
+        description: 'full | render | seo'
         required: true
         default: 'full'
 
@@ -57,11 +57,14 @@ jobs:
         run: node scripts/gh-prepare.js
       - name: save scenes
         run: |
+          if [ -f "episodes/$EP/seo.json" ]; then python scripts/hf_io.py push "$EP" "episodes/$EP/seo.json"; fi
+          if [ "${{ inputs.mode }}" = "seo" ]; then exit 0; fi
           python scripts/hf_io.py push "$EP" "episodes/$EP/episode.json"
           python scripts/hf_io.py state "$EP" '{"status":"running","step":2,"stepName":"render"}'
 
   render:
     needs: prepare
+    if: inputs.mode != 'seo'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -92,6 +95,7 @@ jobs:
 
   finish:
     needs: [prepare, render]
+    if: inputs.mode != 'seo'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -41,6 +41,11 @@ function takeFromInbox() {
   const epFile = path.join(dir, 'episode.json');
   let ep = null; try { ep = JSON.parse(fs.readFileSync(epFile, 'utf8')); } catch (e) {}
   const duration = await probeDuration(audio);
+  if (mode === 'seo' && ep) { // only (re)write the YouTube SEO pack, no render
+    const { makeSeo } = require('../lib/seo'); const seo = await makeSeo({ title, duration: ep.duration || duration, shortEnd: ep.shortEnd || 45, captions: ep.captions, settings: cfg, log });
+    fs.writeFileSync(path.join(dir, 'seo.json'), JSON.stringify(seo, null, 1)); log(`SEO: ${seo.chapters.length} فصول`);
+    setOutput('ep', name); setOutput('title', name); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify([{ fmt: 'h', k: 0, f0: 0, f1: 1 }])); return;
+  }
   if (mode === 'full' || !ep) {
     log(`الحلقة: ${process.env.QUIET ? name : title} (${duration.toFixed(1)} ثانية)`);
     const tr = await transcribe({ audio, duration, script, settings: cfg, log });
@@ -50,6 +55,8 @@ function takeFromInbox() {
     ep = { title, duration, shortEnd, captions: tr.captions, transcribedBy: tr.source, directedBy: d.by, scenes: d.scenes };
     { const used = new Set(); ep.scenes.forEach(sc => (sc.objects || []).forEach(o => o.asset && used.add(o.asset))); log(`موديلات المكتبة: ${used.size} موديل مختلف في ${ep.scenes.filter(sc => (sc.objects || []).some(o => o.asset)).length} لقطة`); }
     if (d.fixes && d.fixes.length) log('الفحص بدّل: ' + [...new Set(d.fixes)].slice(0, 8).join('، '));
+    try { const { makeSeo } = require('../lib/seo'); const seo = await makeSeo({ title, duration, shortEnd, captions: tr.captions, settings: cfg, log });
+      fs.writeFileSync(path.join(dir, 'seo.json'), JSON.stringify(seo, null, 1)); log(`SEO: عنوان + وصف + تاجز للحلقة والشورت، و${seo.chapters.length} فصول`); } catch (e) { log('⚠ SEO: ' + e.message); }
   } else log('رندر بس بالمشاهد اللي في episode.json');
   ep.title = title; ep.duration = duration; ep.capColor = cfg.capColor; ep.titleOn = read('titleOn.txt') === '1';
   let inp = {}; try { inp = JSON.parse(read('input.json') || '{}'); } catch (e) {}
