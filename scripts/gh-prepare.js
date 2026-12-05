@@ -51,6 +51,8 @@ function takeFromInbox() {
     if (d.fixes && d.fixes.length) log('الفحص بدّل: ' + [...new Set(d.fixes)].slice(0, 8).join('، '));
   } else log('رندر بس بالمشاهد اللي في episode.json');
   ep.title = title; ep.duration = duration; ep.capColor = cfg.capColor; ep.titleOn = read('titleOn.txt') === '1';
+  let inp = {}; try { inp = JSON.parse(read('input.json') || '{}'); } catch (e) {}
+  ep.sound = { music: inp.music !== false && cfg.music !== false, sfx: inp.sfx !== false && cfg.sfx !== false };
   fs.writeFileSync(epFile, JSON.stringify(ep, null, 2));
   // plan jobs
   const fps = +cfg.fps || 30, per = Math.max(120, +cfg.framesPerJob || 540);

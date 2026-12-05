@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { ROOT, epDir, findAudio, summary } = require('./gh-common');
-const { concat, mux } = require('../lib/render');
+const { concat, mux, soundMix } = require('../lib/render');
 
 function toSrt(caps) {
   const f = t => { const ms = Math.round(t * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
@@ -19,11 +19,12 @@ function toSrt(caps) {
   const hFiles = pick('h'), vFiles = pick('v');
   if (!hFiles.length) throw new Error('مفيش أجزاء رندر للحلقة العرضي');
   await concat(hFiles, path.join(final, 'h_video.mp4'), final);
-  await mux(path.join(final, 'h_video.mp4'), audio, path.join(final, 'horizontal.mp4'));
-  if (vFiles.length) { await concat(vFiles, path.join(final, 'v_video.mp4'), final); await mux(path.join(final, 'v_video.mp4'), audio, path.join(final, 'short.mp4'), ep.shortEnd); }
+  const mixed = await soundMix(path.join(dir, 'episode.json'), audio, path.join(final, 'mix.wav'), ep.sound || {});
+  await mux(path.join(final, 'h_video.mp4'), mixed, path.join(final, 'horizontal.mp4'));
+  if (vFiles.length) { await concat(vFiles, path.join(final, 'v_video.mp4'), final); await mux(path.join(final, 'v_video.mp4'), mixed, path.join(final, 'short.mp4'), ep.shortEnd); }
   fs.writeFileSync(path.join(final, 'captions.srt'), toSrt(ep.captions));
   fs.copyFileSync(path.join(dir, 'episode.json'), path.join(final, 'episode.json'));
-  ['h_video.mp4', 'v_video.mp4'].forEach(f => { try { fs.unlinkSync(path.join(final, f)); } catch (e) {} });
+  ['h_video.mp4', 'v_video.mp4', 'mix.wav'].forEach(f => { try { fs.unlinkSync(path.join(final, f)); } catch (e) {} });
   fs.readdirSync(final).filter(f => f.startsWith('list_')).forEach(f => fs.unlinkSync(path.join(final, f)));
   if (!process.env.QUIET) summary(`### ✔ خلصت: ${ep.title}\nالفيديوهات في صفحة **Releases** في المستودع.`);
   console.log('✔ final:', fs.readdirSync(final).join(', '));
