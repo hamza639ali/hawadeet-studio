@@ -138,14 +138,14 @@ function viewNew() {
         <span style="font-size:16px;font-weight:700" id="dropTxt">اسحب ملف الصوت هنا، أو دوس واختار</span><span style="font-size:13px;color:var(--mut)">MP3 أو WAV أو M4A</span><input type="file" id="file" accept="audio/*" style="display:none"></label>
       <audio id="player" controls style="width:100%;display:none"></audio></div>
     <div class="card col"><h2>2. تفاصيل الحلقة</h2>
-      <label class="f">اسم الحلقة<input class="in" id="title" placeholder="مثلاً: كريم والمقابلة"></label>
+      <label class="f">اسم الحلقة<input class="in" id="title" placeholder="مثلاً: كريم والمقابلة"></label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut2)"><input type="checkbox" id="titleOn"> اكتب اسم الحلقة فوق الشورت</label>
       <label class="f">نص الحدوتة (اختياري، بيخلّي الكابشن أدق)<textarea class="in" id="script" rows="5" placeholder="الصق نص الحدوتة اللي اتسجل..."></textarea></label>
       <label class="f">ملاحظات للمخرج (اختياري)<textarea class="in" id="notes" rows="2" placeholder="مثلاً: القصة كلها في حارة شعبية بالليل"></textarea></label></div>
   </div><div class="col" style="flex:2 1 300px">
     <div class="card col"><h2>هيطلع إيه؟</h2><p class="sub" style="margin:0">حلقة عرضي 1080p + شورت طولي من أول 40–50 ثانية، بكابشن متحرك. المخرج بيرسم لقطة كل ثانيتين تقريباً.</p><p class="sub" style="margin:0">الوقت: حلقة 3 دقايق حوالي ساعة. تقدر تقفل الصفحة وترجع.</p></div>
     <button class="btn" id="go" style="font-size:18px;padding:16px">ابدأ الإنتاج</button><div id="msg"></div>
   </div></div>`;
-  const setFile = f => { file = f; $('#dropTxt').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + 'MB'; const p = $('#player'); p.src = URL.createObjectURL(f); p.style.display = 'block'; if (!$('#title').value) $('#title').value = f.name.replace(/\.[^.]+$/, ''); };
+  const setFile = f => { file = f; $('#dropTxt').textContent = f.name + ' · ' + (f.size / 1048576).toFixed(1) + 'MB'; const p = $('#player'); p.src = URL.createObjectURL(f); p.style.display = 'block'; };
   $('#file').onchange = e => e.target.files[0] && setFile(e.target.files[0]);
   const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('hot'); }; d.ondragleave = () => d.classList.remove('hot');
   d.ondrop = e => { e.preventDefault(); d.classList.remove('hot'); const f = e.dataTransfer.files[0]; if (f) setFile(f); };
@@ -153,7 +153,7 @@ function viewNew() {
     const b = $('#go'); b.disabled = true; b.textContent = 'بيرفع الصوت للمخزن الخاص...';
     try { await ensureDS(); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp3'])[0].toLowerCase();
       const title = $('#title').value.trim() || 'حلقة من غير اسم';
-      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
+      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, titleOn: $('#titleOn').checked, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
         [`episodes/${id}/state.json`, { id, title, status: 'queued', step: 0, created: Date.now() }]], 'new episode ' + id);
       b.textContent = 'بيشغّل الاستوديو...'; await dispatch(id, 'full'); location.hash = '#/ep/' + id;
     } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'ابدأ الإنتاج'; } };
@@ -183,6 +183,7 @@ async function viewEp(id) {
     v.innerHTML = head + `<div class="row"><div class="card col" style="flex:3 1 500px"><h2>الحلقة العرضي</h2><div id="hBox"><button class="btn ghost" id="loadH">اعرض الحلقة (حجمها كبير)</button></div></div>
       <div class="col" style="flex:1 1 260px"><div class="card col"><h2>الشورت (0:00 – ${fmt(s.shortEnd)})</h2><div id="vBox" class="sub">بيحمّل...</div></div>
       <div class="card col"><h2>التحميل</h2><button class="btn" id="dlH">تحميل الحلقة العرضي</button><button class="btn" id="dlV">تحميل الشورت</button><button class="btn ghost" id="dlS">ملف الكابشن SRT</button></div></div></div>
+      <div class="card col"><h2>عنوان الشورت</h2><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="in" id="tt" style="flex:1 1 240px" value="${esc(s.title)}"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="ton"> يظهر فوق الشورت</label><button class="btn ghost" id="tsave">احفظ وأعد الرندر</button></div></div>
       <div class="card col"><h2>تعديل للمخرج</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><input class="in" id="dnotes" style="flex:1 1 280px" placeholder="مثلاً: خلّي القصة كلها بالليل، وكريم يجري أكتر"><button class="btn ghost" id="redir">أعد الإخراج والرندر</button></div></div>
       <section class="col"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h2 style="font-size:20px">اللقطات</h2><button class="btn" id="rr" disabled>أعد الرندر بتعديلاتي</button></div><div class="scenes" id="scenes"><div class="sub">بيحمّل...</div></div></section>`;
     const P = n => `episodes/${id}/${n}`;
@@ -201,6 +202,11 @@ async function viewEp(id) {
     $('#loadH').onclick = () => play('horizontal.mp4', $('#hBox'));
     $('#dlH').onclick = e => save('horizontal.mp4', s.title + ' - horizontal.mp4', e.target); $('#dlV').onclick = e => save('short.mp4', s.title + ' - short.mp4', e.target); $('#dlS').onclick = e => save('captions.srt', s.title + '.srt', e.target);
     $('#redir').onclick = async () => { const inp = await getJSON(`episodes/${id}/input.json`); inp.notes = $('#dnotes').value; await put([[`episodes/${id}/input.json`, inp], [`episodes/${id}/state.json`, { ...s, status: 'queued', step: 0 }]], 'redirect'); await dispatch(id, 'full'); shown = null; draw(); timer = setInterval(draw, 20000); };
+    getJSON(P('input.json')).then(inp => { if (inp) $('#ton').checked = !!inp.titleOn; }).catch(() => {});
+    $('#tsave').onclick = async () => { const b = $('#tsave'); b.disabled = true; b.textContent = 'بيحفظ...';
+      try { const inp = (await getJSON(P('input.json'))) || {}; inp.title = $('#tt').value.trim() || inp.title; inp.titleOn = $('#ton').checked;
+        await put([[P('input.json'), inp], [P('state.json'), { ...s, title: inp.title, status: 'queued', step: 2 }]], 'title'); await dispatch(id, 'render'); shown = null; draw(); timer = setInterval(draw, 20000); }
+      catch (e) { b.disabled = false; b.textContent = 'احفظ وأعد الرندر'; alert(e.message); } };
     ep = await getJSON(`episodes/${id}/episode.json`).catch(() => null); if (!ep || !ep.scenes) { $('#scenes').innerHTML = '<div class="sub">مش قادر يحمّل اللقطات.</div>'; return; } edit = JSON.parse(JSON.stringify(ep.scenes));
     const opts = (m, val) => Object.entries(m).map(([k, l]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${l}</option>`).join('');
     $('#scenes').innerHTML = ep.scenes.map((sc, i) => { const cap = (ep.captions || []).filter(c => c.s < sc.end && c.e > sc.start).map(c => c.text).join(' ');

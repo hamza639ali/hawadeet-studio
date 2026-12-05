@@ -35,6 +35,7 @@ if cmd == "pull":
     inp = json.load(open(os.path.join(d, "input.json"), encoding="utf-8"))
     for k in ("title", "script", "notes"):
         open(os.path.join(d, k + ".txt"), "w", encoding="utf-8").write(inp.get(k) or "")
+    open(os.path.join(d, "titleOn.txt"), "w").write("1" if inp.get("titleOn") else "0")
 elif cmd == "chunks":
     d = sys.argv[3]; os.makedirs(d, exist_ok=True)
     for f in files(base + "/tmp/"): get(f, os.path.join(d, f.split("/")[-1]))
