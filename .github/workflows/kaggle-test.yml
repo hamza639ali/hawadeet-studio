@@ -1,0 +1,38 @@
+name: kaggle-test
+run-name: kaggle animation test
+on:
+  workflow_dispatch:
+    inputs:
+      gpu: { required: true, default: 'NvidiaTeslaT4' }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_GPU: ${{ inputs.gpu }}
+        run: |
+          pip install -q kaggle six
+          mkdir -p /tmp/w && cd /tmp/w
+          python - <<'PY'
+          import base64, json, os, urllib.request, uuid
+          acc, tok = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip(), os.environ["CLOUDFLARE_API_TOKEN"].strip()
+          def gen(p, fn):
+              b = uuid.uuid4().hex; body = "".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in {"prompt": p, "width": "480", "height": "832"}.items()) + f"--{b}--\r\n"
+              r = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/flux-2-klein-4b", data=body.encode(), headers={"Authorization": f"Bearer {tok}", "Content-Type": f"multipart/form-data; boundary={b}"})
+              open(fn, "wb").write(base64.b64decode(json.loads(urllib.request.urlopen(r).read())["result"]["image"]))
+          st = "high quality 3D animated feature film still, stylized cartoon characters, soft cinematic lighting, warm colors"
+          gen("A 40 year old Egyptian man in a dark navy gallabiya with a thick moustache walking along a fish farm pond at sunset in the Nile delta, medium shot, " + st, "a.jpg")
+          gen("A 30 year old Egyptian man with a neat beard and white shirt laughing and waving his hand at a modern fish farm, medium close-up, " + st, "b.jpg")
+          json.dump({"cfg": {"w": 480, "h": 832, "steps": 20}, "items": [
+            {"name": "a", "image": "a.jpg", "prompt": "the man walks forward along the pond, natural walking motion, his gallabiya moves, water ripples, gentle camera follow", "frames": 49},
+            {"name": "b", "image": "b.jpg", "prompt": "the man laughs and waves his hand, head and shoulders move naturally, fountains splash in the background", "frames": 49}]}, open("jobs.json", "w"))
+          PY
+          python $GITHUB_WORKSPACE/scripts/kaggle_run.py /tmp/w /tmp/out test1
