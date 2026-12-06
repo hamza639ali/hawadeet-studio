@@ -383,7 +383,7 @@ function studio(col,o={}){LIGHT={dir:o.dir||[-.5,-1,-.6],col:sc([1,.97,.92],1.45
 function camLook(e,t,f){setCam(e,t,f);}
 // ================= DATA-DRIVEN EPISODE ENGINE =================
 let EP = { title: '', duration: 1, scenes: [], captions: [] };
-window.loadEpisode = async function (ep) { EP = ep; EP.scenes.sort((a, b) => a.start - b.start); try { await preloadAssets(ep); } catch (e) { console.warn(e); } return true; };
+window.loadEpisode = async function (ep) { EP = ep; EP.scenes.sort((a, b) => a.start - b.start); try { await preloadAssets(ep); await preloadShots(ep); } catch (e) { console.warn(e); } return true; };
 window.fontsReady = async function () { try { await Promise.race([Promise.all(['900 60px Cairo','700 60px Cairo'].map(f => document.fonts.load(f, 'كريم'))), new Promise(r => setTimeout(r, 8000))]); await document.fonts.ready; } catch (e) {} return true; };
 
 const CHARS = {
@@ -967,8 +967,40 @@ function backdrop(kind, time) {
   }
 }
 const OUTDOOR = ['street', 'busstop', 'company', 'park', 'neighborhood'];
+// ================= AI IMAGE SHOTS (series mode) =================
+// scene.img = generated still; animated with a camera move (Ken Burns + drift) and a short crossfade.
+const IMGS = {};
+function loadImg(src) { return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+async function preloadShots(ep) { const base = ep.imgBase || ''; const list = (ep.scenes || []).filter(s => s.img);
+  await Promise.all(list.map(async s => { if (!IMGS[s.img]) IMGS[s.img] = await loadImg(base + s.img); })); return list.length; }
+function camXf(cam, p, seed) {
+  const e = p * p * (3 - 2 * p), d = .055; let sc = 1.08, x = 0, y = 0;
+  if (cam === 'push') sc = 1.02 + .13 * e; else if (cam === 'pull') sc = 1.15 - .13 * e;
+  else if (cam === 'pan-left') { sc = 1.14; x = d * (1 - 2 * e); } else if (cam === 'pan-right') { sc = 1.14; x = -d * (1 - 2 * e); }
+  else if (cam === 'up') { sc = 1.14; y = d * (1 - 2 * e); } else if (cam === 'down') { sc = 1.14; y = -d * (1 - 2 * e); }
+  else sc = 1.04 + .03 * e;
+  const t = p * 6.28 + seed; x += Math.sin(t * .7) * .004; y += Math.cos(t * .9) * .003;   // handheld breathing
+  return { sc, x, y };
+}
+function drawShot(s, t, alpha) {
+  const im = IMGS[s.img]; if (!im) return; const dur = Math.max(.3, s.end - s.start), p = clamp((t - s.start) / dur, 0, 1);
+  const { sc, x, y } = camXf(s.cam, p, s.start);
+  const k = Math.max(W / im.width, H / im.height) * sc, w = im.width * k, h = im.height * k;
+  X2.save(); X2.globalAlpha = alpha; X2.imageSmoothingQuality = 'high';
+  X2.drawImage(im, (W - w) / 2 + x * W, (H - h) / 2 + y * H, w, h); X2.restore();
+}
+function photoScene(s, t) {
+  const i = EP.scenes.indexOf(s), prev = i > 0 ? EP.scenes[i - 1] : null, fade = .28;
+  BG2D = () => { X2.fillStyle = '#000'; X2.fillRect(0, 0, W, H);
+    if (prev && prev.img && t - s.start < fade) { drawShot(prev, t, 1); drawShot(s, t, (t - s.start) / fade); } else drawShot(s, t, 1);
+    const g = X2.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)');
+    X2.fillStyle = g; X2.fillRect(0, 0, W, H);
+    const cg = X2.createLinearGradient(0, H * .62, 0, H); cg.addColorStop(0, 'rgba(0,0,0,0)'); cg.addColorStop(1, 'rgba(0,0,0,.45)'); X2.fillStyle = cg; X2.fillRect(0, H * .62, W, H * .38); };
+  setCam([0, 1.5, 7], [0, 1, 0], 32); lightFor('day', true);
+}
 function renderScene(t) {
   const s = sceneAt(t); if (!s) { studio('#EEE7DA'); setCam([0, 1.5, 7], [0, 1, 0], 32); return; }
+  if (s.img) { photoScene(s, t); return; }
   const lt = t - s.start, dur = Math.max(.3, s.end - s.start);
   let S;
   if (SETS[s.set]) { S = SETS[s.set]; S.draw(s, lt); }

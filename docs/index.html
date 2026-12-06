@@ -142,6 +142,12 @@ function viewNew() {
       <label class="drop" id="drop"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFC21A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
         <span style="font-size:16px;font-weight:700" id="dropTxt">اسحب ملف الصوت هنا، أو دوس واختار</span><span style="font-size:13px;color:var(--mut)">MP3 أو WAV أو M4A</span><input type="file" id="file" accept="audio/*" style="display:none"></label>
       <audio id="player" controls style="width:100%;display:none"></audio></div>
+    <div class="card col"><h2>الستايل</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <label class="fmt"><input type="radio" name="sty" value="ai"> <b>🎨 مسلسل بالصور (AI)</b><span>كل لقطة صورة مرسومة بالذكاء الاصطناعي بشخصيات المسلسل الثابتة، وبتتحرك بالكاميرا.</span></label>
+        <label class="fmt"><input type="radio" name="sty" value="3d"> <b>🧊 كرتون الاستوديو 3D</b><span>الشخصيات والأماكن المرسومة بالمحرك بتاعنا.</span></label>
+      </div>
+      <label class="f" id="serBox">المسلسل<select class="in" id="series"><option value="naheya">الناحية التانية (سالم، حمدي، الحاج عبد الرحيم، المعلم فتحي)</option></select></label></div>
     <div class="card col"><h2>2. نوع الفيديو</h2>
       <div style="display:flex;gap:10px;flex-wrap:wrap" id="fmtBox">
         <label class="fmt"><input type="radio" name="fmt" value="short"> <b>📱 شورت بس (طولي)</b><span>الفويس كله يتعمل فيديو طولي 9:16. أسرع بكتير. مناسب لفويس لحد دقيقة أو 3 دقايق.</span></label>
@@ -159,6 +165,9 @@ function viewNew() {
   $('#file').onchange = e => e.target.files[0] && setFile(e.target.files[0]);
   const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('hot'); }; d.ondragleave = () => d.classList.remove('hot');
   d.ondrop = e => { e.preventDefault(); d.classList.remove('hot'); const f = e.dataTransfer.files[0]; if (f) setFile(f); };
+  { const ls = localStorage.getItem('hw_sty') || 'ai'; const r = document.querySelector(`input[name=sty][value=${ls}]`); if (r) r.checked = true;
+    const sb = () => $('#serBox').style.display = (document.querySelector('input[name=sty]:checked') || {}).value === 'ai' ? '' : 'none'; sb();
+    document.querySelectorAll('input[name=sty]').forEach(x => x.onchange = () => { localStorage.setItem('hw_sty', x.value); sb(); }); }
   { const last = localStorage.getItem('hw_fmt') || 'short'; const r = document.querySelector(`input[name=fmt][value=${last}]`); if (r) r.checked = true;
     document.querySelectorAll('input[name=fmt]').forEach(x => x.onchange = () => { localStorage.setItem('hw_fmt', x.value); chkLen(); });
     const chkLen = () => { const d = $('#player').duration, f = (document.querySelector('input[name=fmt]:checked') || {}).value; const m = $('#fmtWarn') || (() => { const e = document.createElement('div'); e.id = 'fmtWarn'; e.className = 'sub'; e.style.cssText = 'font-size:13px;margin-top:6px'; $('#fmtBox').after(e); return e; })();
@@ -168,7 +177,7 @@ function viewNew() {
     const b = $('#go'); b.disabled = true; b.textContent = 'بيرفع الصوت للمخزن الخاص...';
     try { await ensureDS(); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp3'])[0].toLowerCase();
       const title = $('#title').value.trim() || 'حلقة من غير اسم';
-      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, format: (document.querySelector('input[name=fmt]:checked') || {}).value || 'short', titleOn: $('#titleOn').checked, sfx: $('#sfxOn').checked, music: $('#musOn').checked, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
+      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, format: (document.querySelector('input[name=fmt]:checked') || {}).value || 'short', style: (document.querySelector('input[name=sty]:checked') || {}).value || 'ai', series: $('#series').value, titleOn: $('#titleOn').checked, sfx: $('#sfxOn').checked, music: $('#musOn').checked, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
         [`episodes/${id}/state.json`, { id, title, status: 'queued', step: 0, created: Date.now() }]], 'new episode ' + id);
       b.textContent = 'بيشغّل الاستوديو...'; await dispatch(id, 'full'); location.hash = '#/ep/' + id;
     } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'ابدأ الإنتاج'; } };

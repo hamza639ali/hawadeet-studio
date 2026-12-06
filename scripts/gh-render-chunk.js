@@ -9,6 +9,7 @@ const { renderFrames } = require('../lib/render');
   const [name, fmt, k, f0, f1] = process.argv.slice(2);
   const cfg = config(); const [w, h] = dims(cfg, fmt); const fps = +cfg.fps || 30;
   const ep = JSON.parse(fs.readFileSync(path.join(epDir(name), 'episode.json'), 'utf8'));
+  ep.imgBase = require('url').pathToFileURL(epDir(name)).href + '/';
   const outDir = path.join(ROOT, 'out'); fs.mkdirSync(outDir, { recursive: true });
   const out = path.join(outDir, `chunk-${fmt}-${String(k).padStart(3, '0')}.mp4`);
   const t0 = Date.now();

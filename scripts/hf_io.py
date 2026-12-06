@@ -5,6 +5,9 @@
 #   python scripts/hf_io.py push   <id> <file> [name]    -> upload one file into episodes/<id>/
 #   python scripts/hf_io.py final  <id> <dir>            -> upload finished videos, clear tmp/
 #   python scripts/hf_io.py state  <id> '<json>'         -> merge into state.json
+#   python scripts/hf_io.py pushdir <id> <dir> <sub>     -> upload a folder into episodes/<id>/<sub>/
+#   python scripts/hf_io.py sget   - <repo/path> <dest>  -> download any file (missing = skipped)
+#   python scripts/hf_io.py sput   - <src> <repo/path>   -> upload any file (e.g. series/<sid>/<char>.jpg)
 import json, os, shutil, sys, time
 from huggingface_hub import HfApi, hf_hub_download, CommitOperationAdd, CommitOperationDelete
 
@@ -36,6 +39,7 @@ if cmd == "pull":
     for k in ("title", "script", "notes"):
         open(os.path.join(d, k + ".txt"), "w", encoding="utf-8").write(inp.get(k) or "")
     open(os.path.join(d, "titleOn.txt"), "w").write("1" if inp.get("titleOn") else "0")
+    for f in files(base + "/shots/"): get(f, os.path.join(d, "shots", f.split("/")[-1]))
 elif cmd == "chunks":
     d = sys.argv[3]; os.makedirs(d, exist_ok=True)
     for f in files(base + "/tmp/"): get(f, os.path.join(d, f.split("/")[-1]))
@@ -47,6 +51,17 @@ elif cmd == "final":
     ops = [CommitOperationAdd(path_in_repo=f"{base}/{n}", path_or_fileobj=os.path.join(d, n)) for n in os.listdir(d) if n.endswith((".mp4", ".srt", ".json"))]
     ops += [CommitOperationDelete(path_in_repo=f) for f in files(base + "/tmp/")]
     retry(lambda: api.create_commit(DS, repo_type="dataset", operations=ops, commit_message=f"{eid}: done"))
+elif cmd == "pushdir":
+    d, sub = sys.argv[3], sys.argv[4]
+    ops = [CommitOperationAdd(path_in_repo=f"{base}/{sub}/{n}", path_or_fileobj=os.path.join(d, n)) for n in sorted(os.listdir(d)) if os.path.isfile(os.path.join(d, n))]
+    if ops: retry(lambda: api.create_commit(DS, repo_type="dataset", operations=ops, commit_message=f"{eid}: {sub}"))
+elif cmd == "sget":
+    src, dest = sys.argv[3], sys.argv[4]
+    if src in api.list_repo_files(DS, repo_type="dataset"): get(src, dest)
+    else: print("missing", src)
+elif cmd == "sput":
+    src, dst = sys.argv[3], sys.argv[4]
+    retry(lambda: api.upload_file(path_or_fileobj=src, path_in_repo=dst, repo_id=DS, repo_type="dataset", commit_message=f"put {dst}"))
 elif cmd == "state":
     patch = json.loads(sys.argv[3]); st = {}
     try: get(f"{base}/state.json", "/tmp/state.json"); st = json.load(open("/tmp/state.json", encoding="utf-8"))

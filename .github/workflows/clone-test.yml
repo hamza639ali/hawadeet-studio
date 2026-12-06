@@ -1,0 +1,20 @@
+name: clone-test
+run-name: make test episode ${{ inputs.dst }}
+on:
+  workflow_dispatch:
+    inputs:
+      src: { required: true }
+      dst: { required: true }
+      secs: { required: true, default: '30' }
+      style: { required: true, default: 'ai' }
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - env: { HF_TOKEN: '${{ secrets.HF_TOKEN }}' }
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null; pip install -q huggingface_hub
+          python scripts/hf_clone_test.py "${{ inputs.src }}" "${{ inputs.dst }}" "${{ inputs.secs }}" "${{ inputs.style }}"
