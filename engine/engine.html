@@ -982,9 +982,16 @@ function camXf(cam, p, seed) {
   const t = p * 6.28 + seed; x += Math.sin(t * .7) * .004; y += Math.cos(t * .9) * .003;   // handheld breathing
   return { sc, x, y };
 }
+function seqKey(s, t) { if (!s.seq) return null; const i = clamp(Math.floor((t - s.start) * (s.seq.fps || 30)), 0, s.seq.n - 1); return s.seq.dir + String(i + 1).padStart(4, '0') + '.jpg'; }
+async function prepFrame(t) { // animated shots: load just the frames this moment needs
+  const s = sceneAt(t); if (!s) return; const i = EP.scenes.indexOf(s), list = [s]; if (i > 0) list.push(EP.scenes[i - 1]);
+  const keys = list.map(x => seqKey(x, t)).filter(Boolean);
+  await Promise.all(keys.map(async k => { if (!IMGS[k]) IMGS[k] = await loadImg((EP.imgBase || '') + k); }));
+  const all = Object.keys(IMGS).filter(k => /\/\d{4}\.jpg$/.test(k)); if (all.length > 40) all.slice(0, all.length - 20).forEach(k => { if (!keys.includes(k)) delete IMGS[k]; });
+}
 function drawShot(s, t, alpha) {
-  const im = IMGS[s.img]; if (!im) return; const dur = Math.max(.3, s.end - s.start), p = clamp((t - s.start) / dur, 0, 1);
-  const { sc, x, y } = camXf(s.cam, p, s.start);
+  const sk = seqKey(s, t); const im = (sk && IMGS[sk]) || IMGS[s.img]; if (!im) return; const dur = Math.max(.3, s.end - s.start), p = clamp((t - s.start) / dur, 0, 1);
+  const { sc, x, y } = sk && IMGS[sk] ? { sc: 1.0 + .04 * p, x: 0, y: 0 } : camXf(s.cam, p, s.start);
   const k = Math.max(W / im.width, H / im.height) * sc, w = im.width * k, h = im.height * k;
   X2.save(); X2.globalAlpha = alpha; X2.imageSmoothingQuality = 'high';
   X2.drawImage(im, (W - w) / 2 + x * W, (H - h) / 2 + y * H, w, h); X2.restore();
@@ -1088,6 +1095,6 @@ window.renderFrame = function (t) {
   if (EP.captionsOn !== false) { if (VERT) kinCap(t, W / 2, H * .79, 78, 960); else kinCap(t, W / 2, H * .86, 66, 1500); }
   if (VERT && EP.title && EP.titleOn !== false) { X2.font = `900 54px ${FONT}`; const tw = X2.measureText(EP.title).width + 80; X2.globalAlpha = .95; rr(W / 2 - tw / 2, 70, tw, 96, 48, C.yel); txt(EP.title, W / 2, 120, 54, C.ink); X2.globalAlpha = 1; }
 };
-window.grab = function (t, q) { window.renderFrame(t); return out.toDataURL('image/jpeg', q || .92).split(',')[1]; };
+window.grab = async function (t, q) { if (EP && EP.scenes.some(x => x.seq)) await prepFrame(t); window.renderFrame(t); return out.toDataURL('image/jpeg', q || .92).split(',')[1]; };
 
 </script></body></html>

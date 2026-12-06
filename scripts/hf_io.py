@@ -40,6 +40,7 @@ if cmd == "pull":
         open(os.path.join(d, k + ".txt"), "w", encoding="utf-8").write(inp.get(k) or "")
     open(os.path.join(d, "titleOn.txt"), "w").write("1" if inp.get("titleOn") else "0")
     for f in files(base + "/shots/"): get(f, os.path.join(d, "shots", f.split("/")[-1]))
+    for f in files(base + "/clips/"): get(f, os.path.join(d, "clips", f.split("/")[-1]))
 elif cmd == "chunks":
     d = sys.argv[3]; os.makedirs(d, exist_ok=True)
     for f in files(base + "/tmp/"): get(f, os.path.join(d, f.split("/")[-1]))
