@@ -37,15 +37,15 @@ for name, p in tests.items():
     except Exception as e: print("schnell", name, "ERR", e, getattr(e, "read", lambda: b"")()[:400])
 for model in ["@cf/black-forest-labs/flux-2-klein-4b"]:
     try:
-        r = cf_multipart(model, {"prompt": "Salem, a 40 year old Egyptian man, serious face, thick moustache, dark blue gallabiya, sitting at night in a small wooden office, reading a mysterious letter under a lamp, worried. " + STYLE, "width": "768", "height": "1344"}, {})
+        r = cf_multipart(model, {"prompt": "Salem, a 40 year old Egyptian man, serious face, thick moustache, dark blue gallabiya, standing on a small wooden bridge over a fish pond at sunset, holding an envelope, surprised. " + STYLE, "width": "768", "height": "1344"}, {})
         save(r, model.split("/")[-1] + "_t2i")
         if ref:
-            r = cf_multipart(model, {"prompt": "The same man from the reference image, same face and clothes, now sitting at night in a small wooden office reading a mysterious letter under a lamp, worried expression. " + STYLE, "width": "768", "height": "1344"}, {"input_image_0": ("ref.jpg", ref)})
+            r = cf_multipart(model, {"prompt": "The same man from the reference image, same face and clothes, now standing on a small wooden bridge over a fish pond at sunset, holding an envelope, surprised expression. " + STYLE, "width": "768", "height": "1344"}, {"input_image_0": ("ref.jpg", ref)})
             save(r, model.split("/")[-1] + "_ref")
     except Exception as e: print(model, "ERR", e, getattr(e, "read", lambda: b"")()[:500])
 # Kaggle auth
 try:
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kaggle"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kaggle", "six"], check=True)
     out = subprocess.run(["kaggle", "kernels", "list", "--mine", "-v"], capture_output=True, text=True, timeout=120)
     print("kaggle rc", out.returncode, (out.stdout + out.stderr)[-2500:].replace("\n", " | "))
 except Exception as e: print("kaggle ERR", e)
