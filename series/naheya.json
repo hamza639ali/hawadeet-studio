@@ -4,9 +4,25 @@
   "style": "high quality 3D animated feature film still, stylized cartoon characters with expressive faces, soft cinematic lighting, warm saturated colors, detailed environment, depth of field",
   "world": "rural Nile delta in Kafr El Sheikh, Egypt: fish farm ponds, canals, reeds, palm trees, mud-brick and simple concrete village houses, wooden bridges, small offices with old desks",
   "characters": [
-    { "id": "salem", "name": "سالم", "desc": "Salem, a 40 year old Egyptian man, fish farmer, serious calm face, short black hair with grey temples, thick black moustache, tanned skin, wearing a dark navy blue gallabiya" },
-    { "id": "hamdy", "name": "حمدي", "desc": "Hamdy, a 30 year old Egyptian man, charming confident smile, neat short black beard, styled hair, white shirt with rolled sleeves, black trousers, sunglasses hooked on his shirt" },
-    { "id": "father", "name": "الحاج عبد الرحيم", "desc": "Haj Abdel Rahim, a 70 year old Egyptian man, kind wise face, white short beard, round glasses, white crocheted cap, light grey gallabiya, holding prayer beads" },
-    { "id": "fathi", "name": "المعلم فتحي", "desc": "El-Moallem Fathi, a 55 year old heavy-set Egyptian fish trader, sly smile, bald head, big grey moustache, brown gallabiya with a black scarf over the shoulders, gold ring, holding a cigarette" }
+    {
+      "id": "salem",
+      "name": "سالم",
+      "desc": "Salem, a 40 year old Egyptian man, fish farmer, serious calm face, short black hair with grey temples, thick black moustache, tanned skin, wearing a dark navy blue gallabiya"
+    },
+    {
+      "id": "hamdy",
+      "name": "حمدي",
+      "desc": "Hamdy, a 30 year old Egyptian man, charming confident smile, neat short black beard, styled hair, white shirt with rolled sleeves, black trousers, sunglasses hooked on his shirt"
+    },
+    {
+      "id": "father",
+      "name": "الحاج عبد الرحيم",
+      "desc": "Haj Abdel Rahim, a 70 year old Egyptian man, kind wise face, white short beard, round glasses, white crocheted cap, light grey gallabiya, holding prayer beads"
+    },
+    {
+      "id": "fathi",
+      "name": "المعلم فتحي",
+      "desc": "El-Moallem Fathi, a 55 year old heavy-set Egyptian fish trader, cunning smile, bald head, big grey moustache, brown gallabiya with a black scarf over the shoulders, gold ring on his hand"
+    }
   ]
 }

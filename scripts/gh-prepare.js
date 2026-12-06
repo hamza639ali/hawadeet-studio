@@ -39,9 +39,9 @@ async function aiShots({ dir, captions, duration, notes, seriesId, vertical, cfg
   for (const c of series.characters) {
     const f = path.join(refDir, c.id + '.jpg'); hf('sget', '-', `series/${seriesId}/${c.id}.jpg`, f);
     if (!fs.existsSync(f)) { log(`دفتر الشخصيات: برسم ${c.id} لأول مرة`);
-      const img = await cfImage({ prompt: `${c.desc}. Full body character reference, standing, front three-quarter view, neutral expression, simple plain light background, ${series.style}`, width: 768, height: 1344, seed: 7, log });
-      fs.writeFileSync(f, img); hf('sput', '-', f, `series/${seriesId}/${c.id}.jpg`); }
-    refs[c.id] = fs.readFileSync(f);
+      try { const img = await cfImage({ prompt: `${c.desc}. Full body character reference, standing, front three-quarter view, friendly neutral expression, simple plain light background, ${series.style}`, width: 768, height: 1344, seed: 7, log });
+        fs.writeFileSync(f, img); hf('sput', '-', f, `series/${seriesId}/${c.id}.jpg`); } catch (e) { if (e.quota) throw e; log(`⚠ مرجع ${c.id} ماتعملش، هيترسم من الوصف بس`); } }
+    if (fs.existsSync(f)) refs[c.id] = fs.readFileSync(f);
   }
   // 2) storyboard
   const shots = await shotList({ captions, duration, series, notes, settings: cfg, log });
@@ -51,8 +51,12 @@ async function aiShots({ dir, captions, duration, notes, seriesId, vertical, cfg
   for (let i = 0; i < shots.length; i++) { const sh = shots[i]; const name = String(i).padStart(3, '0') + '.jpg';
     const who = sh.chars.map(id => series.characters.find(c => c.id === id)).filter(Boolean);
     const p = `${sh.prompt}. ${who.length ? 'Characters: ' + who.map(c => c.desc).join('; ') + '. Keep each character exactly like their reference image (same face, hair, clothes).' : ''} Setting: ${series.world}. ${series.style}, ${vertical ? 'vertical 9:16 composition' : 'wide 16:9 composition'}, no text, no watermark`;
-    try { const img = await cfImage({ prompt: p, refs: who.map(c => refs[c.id]), width: W, height: H, seed: 100 + i, log }); fs.writeFileSync(path.join(shotDir, name), img); last = name; made++; }
-    catch (e) { log(`⚠ لقطة ${i}: ${e.message}`); if (last) fs.copyFileSync(path.join(shotDir, last), path.join(shotDir, name)); else throw e; }
+    let img = null;
+    try { img = await cfImage({ prompt: p, refs: who.map(c => refs[c.id]).filter(Boolean), width: W, height: H, seed: 100 + i, log }); }
+    catch (e) { if (e.quota) log('⚠ ' + e.message); else try { img = await cfImage({ prompt: `${series.world}, establishing shot, ${series.style}`, width: W, height: H, seed: 900 + i, log }); } catch (e2) {} }
+    if (img) { fs.writeFileSync(path.join(shotDir, name), img); last = name; made++; }
+    else if (last) { log(`⚠ لقطة ${i}: هتاخد صورة اللقطة اللي قبلها`); fs.copyFileSync(path.join(shotDir, last), path.join(shotDir, name)); }
+    else throw new Error('أول صورة ماتعملتش، جرّب تاني');
     sh.img = 'shots/' + name; if (i % 5 === 4) log(`الصور: ${i + 1}/${shots.length}`); }
   log(`الصور: ${made} صورة اتعملت`);
   return { by: 'ai-shots', scenes: shots.map(sh => ({ start: sh.start, end: sh.end, img: sh.img, cam: sh.cam, set: sh.set, time: sh.time, chars: [], prompt: sh.prompt })) };
