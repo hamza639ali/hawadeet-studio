@@ -67,9 +67,9 @@ function takeFromInbox() {
   // plan jobs
   const fps = +cfg.fps || 30, per = Math.max(120, +cfg.framesPerJob || 540);
   const jobs = [];
-  const plan = (fmt, end, maxJobs) => { const total = Math.round(end * fps); const n = Math.max(1, Math.min(maxJobs, Math.ceil(total / per))); const step = Math.ceil(total / n);
+  const plan = (fmt, end, maxJobs, pj = per) => { const total = Math.round(end * fps); const n = Math.max(1, Math.min(maxJobs, Math.ceil(total / pj))); const step = Math.ceil(total / n);
     for (let k = 0; k < n; k++) { const f0 = k * step, f1 = Math.min(total, f0 + step); if (f1 > f0) jobs.push({ fmt, k, f0, f1 }); } };
-  if (format === 'short') plan('v', duration, 40); else { plan('h', duration, 40); plan('v', ep.shortEnd, 8); }
+  if (format === 'short') plan('v', duration, 20, 300); else { plan('h', duration, 40); plan('v', ep.shortEnd, 8); }
   log(format === 'short' ? `شورت بس: ${duration.toFixed(1)} ث على ${jobs.length} جهاز` : `عرضي + شورت: ${jobs.length} جهاز`);
   setOutput('ep', name); setOutput('title', process.env.QUIET ? name : title); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify(jobs));
   if (!process.env.QUIET) summary(`## ${title}\n- المدة: ${duration.toFixed(1)} ث · الشورت: ${ep.shortEnd.toFixed(1)} ث\n- التفريغ: ${ep.transcribedBy} · المخرج: ${ep.directedBy} · ${ep.scenes.length} مشهد\n- أجزاء الرندر: ${jobs.length}`);
