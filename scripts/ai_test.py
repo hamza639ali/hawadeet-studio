@@ -32,10 +32,10 @@ tests = {
 ref = None
 for name, p in tests.items():
     try:
-        r = cf_json("@cf/black-forest-labs/flux-1-schnell", {"prompt": p + ", " + STYLE, "steps": 6, "width": 768, "height": 1344})
-        d = save(r, "schnell_" + name); ref = ref or d
+        r = cf_multipart("@cf/black-forest-labs/flux-2-klein-4b", {"prompt": p + ", " + STYLE, "width": "768", "height": "1344"}, {})
+        d = save(r, "klein_" + name); ref = ref or d
     except Exception as e: print("schnell", name, "ERR", e, getattr(e, "read", lambda: b"")()[:400])
-for model in ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/flux-2-klein-9b"]:
+for model in ["@cf/black-forest-labs/flux-2-klein-4b"]:
     try:
         r = cf_multipart(model, {"prompt": "Salem, a 40 year old Egyptian man, serious face, thick moustache, dark blue gallabiya, sitting at night in a small wooden office, reading a mysterious letter under a lamp, worried. " + STYLE, "width": "768", "height": "1344"}, {})
         save(r, model.split("/")[-1] + "_t2i")
@@ -47,5 +47,5 @@ for model in ["@cf/black-forest-labs/flux-2-klein-4b", "@cf/black-forest-labs/fl
 try:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "kaggle"], check=True)
     out = subprocess.run(["kaggle", "kernels", "list", "--mine", "-v"], capture_output=True, text=True, timeout=120)
-    print("kaggle rc", out.returncode, (out.stdout + out.stderr)[-600:])
+    print("kaggle rc", out.returncode, (out.stdout + out.stderr)[-2500:].replace("\n", " | "))
 except Exception as e: print("kaggle ERR", e)
