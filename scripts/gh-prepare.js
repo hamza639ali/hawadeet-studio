@@ -59,7 +59,7 @@ async function aiShots({ dir, captions, duration, notes, seriesId, vertical, cfg
     else throw new Error('أول صورة ماتعملتش، جرّب تاني');
     sh.img = 'shots/' + name; if (i % 5 === 4) log(`الصور: ${i + 1}/${shots.length}`); }
   log(`الصور: ${made} صورة اتعملت`);
-  return { by: 'ai-shots', scenes: shots.map(sh => ({ start: sh.start, end: sh.end, img: sh.img, cam: sh.cam, set: sh.set, time: sh.time, chars: [], prompt: sh.prompt })) };
+  return { by: 'ai-shots', scenes: shots.map(sh => ({ start: sh.start, end: sh.end, img: sh.img, cam: sh.cam, set: sh.set, time: sh.time, chars: [], prompt: sh.prompt, motion: sh.motion })) };
 }
 
 (async () => {
