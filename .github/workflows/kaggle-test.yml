@@ -25,7 +25,7 @@ jobs:
           import base64, json, os, urllib.request, uuid
           acc, tok = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip(), os.environ["CLOUDFLARE_API_TOKEN"].strip()
           def gen(p, fn):
-              b = uuid.uuid4().hex; body = "".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in {"prompt": p, "width": "480", "height": "832"}.items()) + f"--{b}--\r\n"
+              b = uuid.uuid4().hex; body = "".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in {"prompt": p, "width": "768", "height": "1344"}.items()) + f"--{b}--\r\n"
               r = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{acc}/ai/run/@cf/black-forest-labs/flux-2-klein-4b", data=body.encode(), headers={"Authorization": f"Bearer {tok}", "Content-Type": f"multipart/form-data; boundary={b}"})
               open(fn, "wb").write(base64.b64decode(json.loads(urllib.request.urlopen(r).read())["result"]["image"]))
           st = "high quality 3D animated feature film still, stylized cartoon characters, soft cinematic lighting, warm colors"
