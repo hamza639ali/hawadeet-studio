@@ -116,7 +116,7 @@ jobs:
           python scripts/hf_io.py chunks "$EP" out
           node scripts/gh-finish.js "$EP" out
           python scripts/hf_io.py final "$EP" final
-          D=$(python -c "import json;e=json.load(open('episodes/$EP/episode.json',encoding='utf-8'));print(json.dumps({'status':'done','step':5,'duration':e['duration'],'shortEnd':e['shortEnd'],'scenes':len(e['scenes']),'finished':1}))")
+          D=$(python -c "import json;e=json.load(open('episodes/$EP/episode.json',encoding='utf-8'));print(json.dumps({'status':'done','step':5,'duration':e['duration'],'shortEnd':e['shortEnd'],'scenes':len(e['scenes']),'format':e.get('format','both'),'finished':1}))")
           python scripts/hf_io.py state "$EP" "$D"
 
   failed:

@@ -41,6 +41,8 @@ function takeFromInbox() {
   const epFile = path.join(dir, 'episode.json');
   let ep = null; try { ep = JSON.parse(fs.readFileSync(epFile, 'utf8')); } catch (e) {}
   const duration = await probeDuration(audio);
+  let inp = {}; try { inp = JSON.parse(read('input.json') || '{}'); } catch (e) {}
+  const format = inp.format === 'short' ? 'short' : 'both';
   if (mode === 'seo' && ep) { // only (re)write the YouTube SEO pack, no render
     const { makeSeo } = require('../lib/seo'); const seo = await makeSeo({ title, duration: ep.duration || duration, shortEnd: ep.shortEnd || 45, captions: ep.captions, settings: cfg, log });
     fs.writeFileSync(path.join(dir, 'seo.json'), JSON.stringify(seo, null, 1)); log(`SEO: ${seo.chapters.length} فصول`);
@@ -49,7 +51,7 @@ function takeFromInbox() {
   if (mode === 'full' || !ep) {
     log(`الحلقة: ${process.env.QUIET ? name : title} (${duration.toFixed(1)} ثانية)`);
     const tr = await transcribe({ audio, duration, script, settings: cfg, log });
-    const shortEnd = pickShortEnd(tr.captions, tr.silences, duration, cfg.shortMin, cfg.shortMax);
+    const shortEnd = format === 'short' ? duration : pickShortEnd(tr.captions, tr.silences, duration, cfg.shortMin, cfg.shortMax);
     log(`التفريغ (${tr.source}): ${tr.words.length} كلمة · الشورت لحد ${shortEnd.toFixed(1)} ث`);
     const d = await direct({ captions: tr.captions, duration, title, notes, shortEnd, settings: cfg, log });
     ep = { title, duration, shortEnd, captions: tr.captions, transcribedBy: tr.source, directedBy: d.by, scenes: d.scenes };
@@ -59,7 +61,7 @@ function takeFromInbox() {
       fs.writeFileSync(path.join(dir, 'seo.json'), JSON.stringify(seo, null, 1)); log(`SEO: عنوان + وصف + تاجز للحلقة والشورت، و${seo.chapters.length} فصول`); } catch (e) { log('⚠ SEO: ' + e.message); }
   } else log('رندر بس بالمشاهد اللي في episode.json');
   ep.title = title; ep.duration = duration; ep.capColor = cfg.capColor; ep.titleOn = read('titleOn.txt') === '1';
-  let inp = {}; try { inp = JSON.parse(read('input.json') || '{}'); } catch (e) {}
+  ep.format = format; if (format === 'short') ep.shortEnd = duration;
   ep.sound = { music: inp.music !== false && cfg.music !== false, sfx: inp.sfx !== false && cfg.sfx !== false };
   fs.writeFileSync(epFile, JSON.stringify(ep, null, 2));
   // plan jobs
@@ -67,7 +69,8 @@ function takeFromInbox() {
   const jobs = [];
   const plan = (fmt, end, maxJobs) => { const total = Math.round(end * fps); const n = Math.max(1, Math.min(maxJobs, Math.ceil(total / per))); const step = Math.ceil(total / n);
     for (let k = 0; k < n; k++) { const f0 = k * step, f1 = Math.min(total, f0 + step); if (f1 > f0) jobs.push({ fmt, k, f0, f1 }); } };
-  plan('h', duration, 40); plan('v', ep.shortEnd, 8);
+  if (format === 'short') plan('v', duration, 40); else { plan('h', duration, 40); plan('v', ep.shortEnd, 8); }
+  log(format === 'short' ? `شورت بس: ${duration.toFixed(1)} ث على ${jobs.length} جهاز` : `عرضي + شورت: ${jobs.length} جهاز`);
   setOutput('ep', name); setOutput('title', process.env.QUIET ? name : title); setOutput('skip', 'false'); setOutput('jobs', JSON.stringify(jobs));
   if (!process.env.QUIET) summary(`## ${title}\n- المدة: ${duration.toFixed(1)} ث · الشورت: ${ep.shortEnd.toFixed(1)} ث\n- التفريغ: ${ep.transcribedBy} · المخرج: ${ep.directedBy} · ${ep.scenes.length} مشهد\n- أجزاء الرندر: ${jobs.length}`);
 })().catch(e => { console.error('❌ ' + e.message); process.exit(1); });

@@ -38,6 +38,7 @@ video{width:100%;border-radius:12px;background:#000}
 .ok{color:var(--green)}
 ol{margin:6px 0;padding-right:20px;line-height:2}
 @media (max-width:700px){main{padding:18px}aside.side{max-width:none}}
+.fmt{flex:1 1 260px;display:flex;flex-direction:column;gap:4px;padding:14px;border:2px solid #2a2f3a;border-radius:14px;cursor:pointer}.fmt span{font-size:13px;color:var(--mut)}.fmt:has(input:checked){border-color:#FFC21A;background:rgba(255,194,26,.07)}.fmt input{display:none}
 </style>
 </head>
 <body>
@@ -141,7 +142,12 @@ function viewNew() {
       <label class="drop" id="drop"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#FFC21A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
         <span style="font-size:16px;font-weight:700" id="dropTxt">اسحب ملف الصوت هنا، أو دوس واختار</span><span style="font-size:13px;color:var(--mut)">MP3 أو WAV أو M4A</span><input type="file" id="file" accept="audio/*" style="display:none"></label>
       <audio id="player" controls style="width:100%;display:none"></audio></div>
-    <div class="card col"><h2>2. تفاصيل الحلقة</h2>
+    <div class="card col"><h2>2. نوع الفيديو</h2>
+      <div style="display:flex;gap:10px;flex-wrap:wrap" id="fmtBox">
+        <label class="fmt"><input type="radio" name="fmt" value="short"> <b>📱 شورت بس (طولي)</b><span>الفويس كله يتعمل فيديو طولي 9:16. أسرع بكتير. مناسب لفويس لحد دقيقة أو 3 دقايق.</span></label>
+        <label class="fmt"><input type="radio" name="fmt" value="both"> <b>🎬 حلقة عرضي + شورت</b><span>حلقة يوتيوب 16:9 كاملة، وشورت من أول 40–50 ثانية.</span></label>
+      </div></div>
+    <div class="card col"><h2>3. تفاصيل الحلقة</h2>
       <label class="f">اسم الحلقة<input class="in" id="title" placeholder="مثلاً: كريم والمقابلة"></label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut2)"><input type="checkbox" id="titleOn"> اكتب اسم الحلقة فوق الشورت</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut2)"><input type="checkbox" id="sfxOn" checked> مؤثرات صوتية وأصوات المكان</label><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut2)"><input type="checkbox" id="musOn" checked> موسيقى خلفية هادية</label>
       <label class="f">نص الحدوتة (اختياري، بيخلّي الكابشن أدق)<textarea class="in" id="script" rows="5" placeholder="الصق نص الحدوتة اللي اتسجل..."></textarea></label>
       <label class="f">ملاحظات للمخرج (اختياري)<textarea class="in" id="notes" rows="2" placeholder="مثلاً: القصة كلها في حارة شعبية بالليل"></textarea></label></div>
@@ -153,11 +159,16 @@ function viewNew() {
   $('#file').onchange = e => e.target.files[0] && setFile(e.target.files[0]);
   const d = $('#drop'); d.ondragover = e => { e.preventDefault(); d.classList.add('hot'); }; d.ondragleave = () => d.classList.remove('hot');
   d.ondrop = e => { e.preventDefault(); d.classList.remove('hot'); const f = e.dataTransfer.files[0]; if (f) setFile(f); };
+  { const last = localStorage.getItem('hw_fmt') || 'short'; const r = document.querySelector(`input[name=fmt][value=${last}]`); if (r) r.checked = true;
+    document.querySelectorAll('input[name=fmt]').forEach(x => x.onchange = () => { localStorage.setItem('hw_fmt', x.value); chkLen(); });
+    const chkLen = () => { const d = $('#player').duration, f = (document.querySelector('input[name=fmt]:checked') || {}).value; const m = $('#fmtWarn') || (() => { const e = document.createElement('div'); e.id = 'fmtWarn'; e.className = 'sub'; e.style.cssText = 'font-size:13px;margin-top:6px'; $('#fmtBox').after(e); return e; })();
+      m.innerHTML = f === 'short' && d > 180 ? '⚠ الفويس أطول من 3 دقايق، ويوتيوب مش هيعتبره شورت. اختار "حلقة عرضي + شورت" أو قصّر الفويس.' : d ? `مدة الفويس: ${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}` : ''; };
+    $('#player').addEventListener('loadedmetadata', chkLen); }
   $('#go').onclick = async () => { if (!file) { $('#msg').innerHTML = '<div class="err">اختار ملف الصوت الأول.</div>'; return; }
     const b = $('#go'); b.disabled = true; b.textContent = 'بيرفع الصوت للمخزن الخاص...';
     try { await ensureDS(); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const ext = (file.name.match(/\.[a-z0-9]+$/i) || ['.mp3'])[0].toLowerCase();
       const title = $('#title').value.trim() || 'حلقة من غير اسم';
-      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, titleOn: $('#titleOn').checked, sfx: $('#sfxOn').checked, music: $('#musOn').checked, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
+      await put([[`episodes/${id}/voice${ext}`, file], [`episodes/${id}/input.json`, { title, format: (document.querySelector('input[name=fmt]:checked') || {}).value || 'short', titleOn: $('#titleOn').checked, sfx: $('#sfxOn').checked, music: $('#musOn').checked, script: $('#script').value, notes: $('#notes').value, audio: 'voice' + ext }],
         [`episodes/${id}/state.json`, { id, title, status: 'queued', step: 0, created: Date.now() }]], 'new episode ' + id);
       b.textContent = 'بيشغّل الاستوديو...'; await dispatch(id, 'full'); location.hash = '#/ep/' + id;
     } catch (e) { $('#msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'ابدأ الإنتاج'; } };
@@ -184,9 +195,10 @@ async function viewEp(id) {
       return;
     }
     shown = 'done'; clearInterval(timer);
-    v.innerHTML = head + `<div class="row"><div class="card col" style="flex:3 1 500px"><h2>الحلقة العرضي</h2><div id="hBox"><button class="btn ghost" id="loadH">اعرض الحلقة (حجمها كبير)</button></div></div>
-      <div class="col" style="flex:1 1 260px"><div class="card col"><h2>الشورت (0:00 – ${fmt(s.shortEnd)})</h2><div id="vBox" class="sub">بيحمّل...</div></div>
-      <div class="card col"><h2>التحميل</h2><button class="btn" id="dlH">تحميل الحلقة العرضي</button><button class="btn" id="dlV">تحميل الشورت</button><button class="btn ghost" id="dlS">ملف الكابشن SRT</button></div></div></div>
+    const SO = s.format === 'short';
+    v.innerHTML = head + `<div class="row">${SO ? '' : `<div class="card col" style="flex:3 1 500px"><h2>الحلقة العرضي</h2><div id="hBox"><button class="btn ghost" id="loadH">اعرض الحلقة (حجمها كبير)</button></div></div>`}
+      <div class="col" style="flex:1 1 260px"><div class="card col"><h2>${SO ? 'الشورت' : 'الشورت (0:00 – ' + fmt(s.shortEnd) + ')'}</h2><div id="vBox" class="sub">بيحمّل...</div></div>
+      <div class="card col"><h2>التحميل</h2>${SO ? '' : '<button class="btn" id="dlH">تحميل الحلقة العرضي</button>'}<button class="btn" id="dlV">تحميل الشورت</button><button class="btn ghost" id="dlS">ملف الكابشن SRT</button></div></div></div>
       <div class="card col" id="seoCard"><h2>يوتيوب SEO</h2><div id="seoBox" class="sub">بيحمّل...</div></div>
       <div class="card col"><h2>العنوان والصوت</h2><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input class="in" id="tt" style="flex:1 1 240px" value="${esc(s.title)}"><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="ton"> يظهر فوق الشورت</label><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="sfx2" checked> مؤثرات</label><label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="mus2" checked> موسيقى</label><button class="btn ghost" id="tsave">احفظ وأعد الرندر</button></div></div>
       <div class="card col"><h2>تعديل للمخرج</h2><div style="display:flex;gap:10px;flex-wrap:wrap"><input class="in" id="dnotes" style="flex:1 1 280px" placeholder="مثلاً: خلّي القصة كلها بالليل، وكريم يجري أكتر"><button class="btn ghost" id="redir">أعد الإخراج والرندر</button></div></div>
@@ -204,17 +216,17 @@ async function viewEp(id) {
         const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
       catch (e) { alert(e.message); window.open(hfPage(P(n)), '_blank'); } finally { btn.textContent = t0; btn.disabled = false; } };
     play('short.mp4', $('#vBox'), 'style="max-height:520px"');
-    $('#loadH').onclick = () => play('horizontal.mp4', $('#hBox'));
+    if (!SO) $('#loadH').onclick = () => play('horizontal.mp4', $('#hBox'));
     const seoField = (label, val, rows) => `<div class="col" style="gap:6px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">${label}</b><button class="btn ghost cp" style="padding:4px 12px;font-size:13px">انسخ</button></div>${rows ? `<textarea class="in" rows="${rows}" readonly style="direction:rtl;font-size:14px">${esc(val)}</textarea>` : `<input class="in" readonly value="${esc(val)}">`}</div>`;
     let lastSeo = ''; const drawSeo = seo => { if (seo) lastSeo = JSON.stringify(seo); if (!seo) { $('#seoBox').innerHTML = `<div class="sub">لسه مفيش. </div><button class="btn ghost" id="mkSeo">اعمل العناوين والوصف والتاجز</button>`;
         $('#mkSeo').onclick = async () => { $('#mkSeo').disabled = true; $('#mkSeo').textContent = 'بيكتب... (دقيقتين تقريبًا)'; try { await dispatch(id, 'seo'); let n = 0; const tm = setInterval(async () => { const j = await getJSON(P('seo.json')).catch(() => null); if ((j && JSON.stringify(j) !== lastSeo) || ++n > 40) { clearInterval(tm); drawSeo(j); } }, 15000); } catch (e) { alert(e.message); } }; return; }
-      $('#seoBox').innerHTML = `<div class="row" style="gap:16px;align-items:flex-start"><div class="col" style="flex:1 1 360px;gap:10px"><h3 style="margin:0">🎬 الحلقة الطويلة</h3>${seoField('العنوان', seo.long.title)}${seoField('الوصف (فيه الفصول بالثواني)', seo.long.fullDescription, 12)}${seoField('التاجز', seo.long.tags.join(', '), 3)}</div>
+      $('#seoBox').innerHTML = `<div class="row" style="gap:16px;align-items:flex-start">${SO ? '' : `<div class="col" style="flex:1 1 360px;gap:10px"><h3 style="margin:0">🎬 الحلقة الطويلة</h3>${seoField('العنوان', seo.long.title)}${seoField('الوصف (فيه الفصول بالثواني)', seo.long.fullDescription, 12)}${seoField('التاجز', seo.long.tags.join(', '), 3)}</div>`}
         <div class="col" style="flex:1 1 300px;gap:10px"><h3 style="margin:0">📱 الشورت</h3>${seoField('العنوان', seo.short.title)}${seoField('الوصف', seo.short.fullDescription, 5)}${seoField('التاجز', seo.short.tags.join(', '), 3)}</div></div>
         <div style="margin-top:10px"><button class="btn ghost" id="reSeo" style="font-size:13px">اكتبهم من جديد</button></div>`;
       $('#seoBox').querySelectorAll('.cp').forEach(b => b.onclick = async () => { const f = b.parentElement.nextElementSibling; try { await navigator.clipboard.writeText(f.value); } catch (e) { f.select(); document.execCommand('copy'); } b.textContent = 'اتنسخ ✓'; setTimeout(() => b.textContent = 'انسخ', 1500); });
       $('#reSeo').onclick = () => { const k = lastSeo; drawSeo(null); lastSeo = k; }; };
     getJSON(P('seo.json')).then(drawSeo).catch(() => drawSeo(null));
-    $('#dlH').onclick = e => save('horizontal.mp4', s.title + ' - horizontal.mp4', e.target); $('#dlV').onclick = e => save('short.mp4', s.title + ' - short.mp4', e.target); $('#dlS').onclick = e => save('captions.srt', s.title + '.srt', e.target);
+    if (!SO) $('#dlH').onclick = e => save('horizontal.mp4', s.title + ' - horizontal.mp4', e.target); $('#dlV').onclick = e => save('short.mp4', s.title + ' - short.mp4', e.target); $('#dlS').onclick = e => save('captions.srt', s.title + '.srt', e.target);
     $('#redir').onclick = async () => { const inp = await getJSON(`episodes/${id}/input.json`); inp.notes = $('#dnotes').value; await put([[`episodes/${id}/input.json`, inp], [`episodes/${id}/state.json`, { ...s, status: 'queued', step: 0 }]], 'redirect'); await dispatch(id, 'full'); shown = null; draw(); timer = setInterval(draw, 20000); };
     getJSON(P('input.json')).then(inp => { if (inp) { $('#ton').checked = !!inp.titleOn; $('#sfx2').checked = inp.sfx !== false; $('#mus2').checked = inp.music !== false; } }).catch(() => {});
     $('#tsave').onclick = async () => { const b = $('#tsave'); b.disabled = true; b.textContent = 'بيحفظ...';

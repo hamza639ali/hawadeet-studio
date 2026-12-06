@@ -17,10 +17,9 @@ function toSrt(caps) {
   const all = fs.readdirSync(chunksDir).filter(f => /^chunk-[hv]-\d+\.mp4$/.test(f)).sort();
   const pick = fmt => all.filter(f => f.startsWith(`chunk-${fmt}-`)).map(f => path.join(chunksDir, f));
   const hFiles = pick('h'), vFiles = pick('v');
-  if (!hFiles.length) throw new Error('مفيش أجزاء رندر للحلقة العرضي');
-  await concat(hFiles, path.join(final, 'h_video.mp4'), final);
+  if (!hFiles.length && !vFiles.length) throw new Error('مفيش أجزاء رندر');
   const mixed = await soundMix(path.join(dir, 'episode.json'), audio, path.join(final, 'mix.wav'), ep.sound || {});
-  await mux(path.join(final, 'h_video.mp4'), mixed, path.join(final, 'horizontal.mp4'));
+  if (hFiles.length) { await concat(hFiles, path.join(final, 'h_video.mp4'), final); await mux(path.join(final, 'h_video.mp4'), mixed, path.join(final, 'horizontal.mp4')); }
   if (vFiles.length) { await concat(vFiles, path.join(final, 'v_video.mp4'), final); await mux(path.join(final, 'v_video.mp4'), mixed, path.join(final, 'short.mp4'), ep.shortEnd); }
   fs.writeFileSync(path.join(final, 'captions.srt'), toSrt(ep.captions));
   fs.copyFileSync(path.join(dir, 'episode.json'), path.join(final, 'episode.json'));
